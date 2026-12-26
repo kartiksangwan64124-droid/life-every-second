@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using LifeEverySecond.Simulation.Time;
 using LifeEverySecond.Simulation.World;
+using LifeEverySecond.Unity.Audio;
 using LifeEverySecond.Unity.Core;
 
 namespace LifeEverySecond.Unity.World
@@ -10,11 +11,14 @@ namespace LifeEverySecond.Unity.World
     {
         public Light sunLight;
         public List<Light> streetLamps = new List<Light>();
+        public List<Renderer> roadRenderers = new List<Renderer>();
 
         private ParticleSystem _rainSystem;
+        private Transform _cloudLayer;
         private Camera _mainCam;
         private WeatherType _lastWeather = (WeatherType)(-1);
         private bool _cameraFlagsInitialized;
+        private float _thunderTimer = 14f;
 
         private readonly Color _dawnColor = new Color(1.0f, 0.72f, 0.50f);
         private readonly Color _noonColor = new Color(1.0f, 0.96f, 0.88f);
@@ -43,6 +47,37 @@ namespace LifeEverySecond.Unity.World
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             SetupRainParticles();
+            SetupCloudLayer();
+        }
+
+        private void SetupCloudLayer()
+        {
+            var holder = new GameObject("CloudLayer");
+            holder.transform.SetParent(transform, false);
+            _cloudLayer = holder.transform;
+            var cloudMat = MaterialPalette.Get(new Color(0.95f, 0.96f, 0.98f), 0.05f, 0f);
+
+            var rng = new System.Random(101);
+            for (int i = 0; i < 12; i++)
+            {
+                var puff = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                puff.name = "Cloud_" + i;
+                var col = puff.GetComponent<Collider>();
+                if (col != null) Destroy(col);
+                puff.transform.SetParent(_cloudLayer, false);
+                puff.transform.localPosition = new Vector3(
+                    (float)(rng.NextDouble() * 140.0 - 70.0),
+                    42f + (float)(rng.NextDouble() * 8.0),
+                    (float)(rng.NextDouble() * 140.0 - 70.0));
+                puff.transform.localScale = new Vector3(
+                    12f + (float)(rng.NextDouble() * 14.0),
+                    2.2f,
+                    8f + (float)(rng.NextDouble() * 10.0));
+                var r = puff.GetComponent<Renderer>();
+                if (r != null && cloudMat != null) r.sharedMaterial = cloudMat;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+            }
         }
 
         private void SetupRainParticles()
@@ -152,6 +187,39 @@ namespace LifeEverySecond.Unity.World
                 {
                     emission.rateOverTime = 0f;
                     _rainSystem.Stop();
+                }
+
+                // Wet road sheen update during rain/monsoon
+                float roadSmooth = weather == WeatherType.MonsoonStorm ? 0.78f
+                                 : (weather == WeatherType.LightRain ? 0.58f : 0.18f);
+                Color roadColor = isRain ? new Color(0.11f, 0.12f, 0.14f) : new Color(0.15f, 0.16f, 0.18f);
+                for (int i = 0; i < roadRenderers.Count; i++)
+                {
+                    if (roadRenderers[i] != null)
+                    {
+                        roadRenderers[i].sharedMaterial = MaterialPalette.Get(roadColor, roadSmooth, isRain ? 0.08f : 0f);
+                    }
+                }
+            }
+
+            // Gentle drifting clouds (low cost)
+            if (_cloudLayer != null)
+            {
+                _cloudLayer.Translate(Vector3.right * (Time.deltaTime * (isRain ? 2.4f : 0.9f)));
+                if (_cloudLayer.position.x > 65f)
+                {
+                    _cloudLayer.position = new Vector3(-65f, 0f, 0f);
+                }
+            }
+
+            // Occasional distant thunder during MonsoonStorm
+            if (weather == WeatherType.MonsoonStorm && AudioManager.Instance != null)
+            {
+                _thunderTimer -= Time.deltaTime;
+                if (_thunderTimer <= 0f)
+                {
+                    _thunderTimer = Random.Range(18f, 34f);
+                    AudioManager.Instance.PlayThunder();
                 }
             }
 

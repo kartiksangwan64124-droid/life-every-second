@@ -1,14 +1,14 @@
 # LIFE: EVERY SECOND — Test Report
 
 **Date:** 2026-12-26  
-**Branch:** `main` (Phase 1 baseline: `7715bb3`; pre-overhaul backup branch: `backup/pre-overhaul-2026-12-26` at `8eaf50e`)
+**Branch:** `main` (Phase 1: `7715bb3`; Phase 2: `6516edc`; pre-overhaul backup branch: `backup/pre-overhaul-2026-12-26` at `8eaf50e`)
 
 ---
 
 ## 1. Automated Pure C# Simulation Tests (`run_tests.ps1`)
 - **Command:** `powershell -ExecutionPolicy Bypass -File "e:\game\LifeEverySecond\Assets\Tests\StandaloneRunner\run_tests.ps1"`
 - **Compiler:** `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`
-- **Result:** **73 passed, 0 failed** (Exit Code `0`)
+- **Result:** **79 passed, 0 failed** (Exit Code `0`)
 
 ### Verified Coverage
 | Category | Result | Details |
@@ -28,11 +28,12 @@
 | **Phase 2: NPC Family & Social Intelligence** | PASS | Initial married parents (`npc_father`/`npc_mother`) & child (`npc_sister`) links, friendship bond building, adult non-family romance & autonomous marriage, `RecallMemoriesInvolving` |
 | **Phase 2: Player Reputation Effects** | PASS | Higher player reputation yields stronger trust gains during NPC interactions |
 | **Phase 2: Save/Load v2 NPC Fields** | PASS | Round-trip preserves `EducationLevel`, `IsMarried`, `PartnerNpcId`, `CareerLevel`, `MonthlySalaryINR`, and `ChildrenNpcIds` |
+| **Phase 3: Graphics, Display & Audio Settings** | PASS | `GameSettingsData` clamps invalid values, sanitizes AA, persists Resolution/Fullscreen/VSync/RenderScale/Volumes atomically, and recovers defaults from corrupted JSON |
 
 ---
 
 ## 2. Static Asset & Meta GUID Audit
-- **Total unique `.meta` GUIDs under `Assets/`:** `99`
+- **Total unique `.meta` GUIDs under `Assets/`:** `102`
 - **Missing `.meta` files:** `0`
 - **Duplicate GUIDs:** `0`
 
@@ -42,7 +43,7 @@
 | Check | Status | Reason |
 |---|---|---|
 | Unity `6000.7.0f1` Editor compile (`LifeEverySecond.Unity`, `LifeEverySecond.Editor`) | NOT EXECUTABLE | `Unity.exe` and `Editor/Data/Managed/` DLLs are not installed on this host |
-| Unity NUnit EditMode Test Runner (`Assets/Tests/EditMode/SimulationTests.cs`) | NOT EXECUTABLE | Requires Unity Editor Test Runner (9 NUnit tests updated and ready) |
+| Unity NUnit EditMode Test Runner (`Assets/Tests/EditMode/SimulationTests.cs`) | NOT EXECUTABLE | Requires Unity Editor Test Runner (10 NUnit tests updated and ready) |
 | Play Mode visual/runtime verification | NOT EXECUTABLE | Requires Unity Editor |
 | Windows Standalone build (`LifeEverySecond.exe`) | NOT EXECUTABLE | Requires Unity Editor |
 | Android build (`.apk` / `.aab`) | NOT EXECUTABLE | Requires Unity Editor + Android Build Support |

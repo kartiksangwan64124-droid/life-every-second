@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
+using LifeEverySecond.Unity.Audio;
 using LifeEverySecond.Unity.Config;
 using LifeEverySecond.Unity.NPC;
 using LifeEverySecond.Unity.Player;
@@ -95,6 +96,12 @@ namespace LifeEverySecond.Unity.Core
             }
             interactor.uiManager = ui;
             gm.uiManager = ui;
+
+            if (FindAnyObjectByType<AudioManager>() == null)
+            {
+                var audioObj = new GameObject("AudioManager");
+                audioObj.AddComponent<AudioManager>();
+            }
         }
     }
 }

@@ -34,6 +34,7 @@ namespace LifeEverySecond.Unity.Character
         private Transform _leftLeg;
         private Transform _rightLeg;
         private Transform _backpack;
+        private Transform _walkingCane;
 
         private bool _built;
         private int _lastAgeYears = -1;
@@ -80,9 +81,13 @@ namespace LifeEverySecond.Unity.Character
             var hairObj = CreatePart("Hair", PrimitiveType.Sphere, _head, new Vector3(0f, 0.22f, -0.05f), new Vector3(1.04f, 0.68f, 1.04f), new Color(0.10f, 0.08f, 0.07f), 0.3f);
             _hair = hairObj.transform;
 
-            // Subtle eyes for readable facing direction
+            // Facial details (eyes, brows, nose, subtle smile) for readable facing direction
             CreatePart("EyeL", PrimitiveType.Sphere, _head, new Vector3(-0.20f, 0.04f, 0.42f), new Vector3(0.11f, 0.11f, 0.11f), new Color(0.08f, 0.08f, 0.10f), 0.6f);
             CreatePart("EyeR", PrimitiveType.Sphere, _head, new Vector3(0.20f, 0.04f, 0.42f), new Vector3(0.11f, 0.11f, 0.11f), new Color(0.08f, 0.08f, 0.10f), 0.6f);
+            CreatePart("BrowL", PrimitiveType.Cube, _head, new Vector3(-0.20f, 0.15f, 0.43f), new Vector3(0.16f, 0.04f, 0.05f), new Color(0.12f, 0.09f, 0.08f), 0.2f);
+            CreatePart("BrowR", PrimitiveType.Cube, _head, new Vector3(0.20f, 0.15f, 0.43f), new Vector3(0.16f, 0.04f, 0.05f), new Color(0.12f, 0.09f, 0.08f), 0.2f);
+            CreatePart("Nose", PrimitiveType.Sphere, _head, new Vector3(0f, -0.04f, 0.46f), new Vector3(0.09f, 0.10f, 0.10f), _skinColor * 0.94f, 0.16f);
+            CreatePart("Mouth", PrimitiveType.Cube, _head, new Vector3(0f, -0.17f, 0.43f), new Vector3(0.22f, 0.04f, 0.04f), new Color(0.62f, 0.30f, 0.28f), 0.22f);
 
             // Arms (pivots at shoulders)
             _leftArm = new GameObject("LeftArmPivot").transform;
@@ -112,6 +117,11 @@ namespace LifeEverySecond.Unity.Character
                 var bpObj = CreatePart("Backpack", PrimitiveType.Cube, _rigRoot, new Vector3(0f, 0.98f, -0.22f), new Vector3(0.32f, 0.38f, 0.16f), new Color(0.84f, 0.34f, 0.16f), 0.2f);
                 _backpack = bpObj.transform;
             }
+
+            // Optional Elderly Walking Cane (toggled on at age 68+)
+            var caneObj = CreatePart("WalkingCane", PrimitiveType.Cylinder, _rightArm, new Vector3(0.08f, -0.52f, 0.12f), new Vector3(0.045f, 0.45f, 0.045f), new Color(0.34f, 0.20f, 0.10f), 0.35f);
+            _walkingCane = caneObj.transform;
+            _walkingCane.gameObject.SetActive(false);
         }
 
         public void ApplyAgeStageVisuals(int ageYears, bool force = false)
@@ -145,6 +155,11 @@ namespace LifeEverySecond.Unity.Character
             if (_backpack != null)
             {
                 _backpack.gameObject.SetActive(ageYears >= 6 && ageYears <= 24);
+            }
+
+            if (_walkingCane != null)
+            {
+                _walkingCane.gameObject.SetActive(ageYears >= 68);
             }
         }
 

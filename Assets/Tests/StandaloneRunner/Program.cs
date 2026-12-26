@@ -303,6 +303,44 @@ namespace LifeEverySecond.StandaloneTests
                 if (Directory.Exists(p2Dir)) Directory.Delete(p2Dir, true);
             }
 
+            // 9. Phase 3: Persistent Graphics, Display & Audio Settings
+            string cfgDir = Path.Combine(Path.GetTempPath(), "LifeEverySecondCfg_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                string cfgPath = Path.Combine(cfgDir, "settings.json");
+                var settings = new GameSettingsData
+                {
+                    QualityLevel = 99,
+                    ResolutionWidth = 1920,
+                    ResolutionHeight = 1080,
+                    Fullscreen = false,
+                    VSync = false,
+                    ShadowQuality = 2,
+                    AntiAliasing = 3, // invalid, should snap to 2
+                    RenderScale = 0.85f,
+                    MasterVolume = 1.5f, // should clamp to 1.0
+                    MusicVolume = 0.35f,
+                    SfxVolume = 0.70f,
+                    AmbientVolume = -0.5f // should clamp to 0.0
+                };
+                string cfgErr;
+                AssertTrue(GameSettingsData.SaveToFile(settings, cfgPath, out cfgErr), "Settings save succeeds: " + cfgErr);
+                var loadedCfg = GameSettingsData.LoadFromFile(cfgPath);
+                AssertTrue(loadedCfg.QualityLevel == 3, "Settings clamps QualityLevel to max 3");
+                AssertTrue(loadedCfg.ResolutionWidth == 1920 && loadedCfg.ResolutionHeight == 1080 && !loadedCfg.Fullscreen && !loadedCfg.VSync, "Settings persists resolution, fullscreen, VSync");
+                AssertTrue(loadedCfg.AntiAliasing == 2 && loadedCfg.RenderScale >= 0.84f && loadedCfg.RenderScale <= 0.86f, "Settings sanitizes AA and persists RenderScale");
+                AssertTrue(loadedCfg.MasterVolume == 1.0f && loadedCfg.AmbientVolume == 0.0f && loadedCfg.MusicVolume > 0.34f, "Settings clamps and persists audio volumes");
+
+                // Corrupted settings file falls back safely to defaults
+                File.WriteAllText(cfgPath, "{ BROKEN_SETTINGS ");
+                var fallbackCfg = GameSettingsData.LoadFromFile(cfgPath);
+                AssertTrue(fallbackCfg.QualityLevel == 1 && fallbackCfg.ResolutionWidth == 1280, "Corrupted settings file safely restores defaults");
+            }
+            finally
+            {
+                if (Directory.Exists(cfgDir)) Directory.Delete(cfgDir, true);
+            }
+
             Console.WriteLine(string.Format("Results: {0} passed, {1} failed", _passed, _failed));
             Environment.Exit(_failed == 0 ? 0 : 1);
         }

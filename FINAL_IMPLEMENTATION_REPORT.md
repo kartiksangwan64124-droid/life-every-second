@@ -40,10 +40,17 @@
   - Player reputation (`sim.Stats.Reputation`) passed from `UIManager.cs` into `InteractWithPlayer(...)` to scale trust, affection, and respect gains.
 - **Save/Load v2 Compatibility (`NPCSystem.ToList` / `LoadFromList`):** Persists all new Phase 2 NPC fields with safe backward-compatible defaults.
 
-## 5. Verification Summary
-- **Standalone C# Simulation Tests (`run_tests.ps1`):** **73 passed, 0 failed** (52 Phase 1 + 21 Phase 2 assertions)
-- **EditMode NUnit Suite (`Assets/Tests/EditMode/SimulationTests.cs`):** 9 tests ready (requires Unity Editor Test Runner)
-- **Asset `.meta` & GUID Audit:** **99 unique GUIDs, 0 missing, 0 duplicates**
+## 5. Phase 3 — Realistic Graphics, Environment & Audio
+- **Environment & Street Detail (`NavjeevanNeighborhoodBuilder.cs`):** Added zebra crosswalks at the main intersection, Indian road/school-zone signs, a Gulmohar Park playground (swing frame + slide), and wired road renderers into `DayNightCycleController` for dynamic wet-road sheen.
+- **Character Graphics (`CharacterVisualPresenter.cs`):** Added lightweight facial features (eyebrows, nose, mouth) and an elderly walking cane toggled on automatically at age 68+.
+- **Weather, Clouds, Wet Roads & Thunder (`DayNightCycleController.cs`):** Added a shadow-free drifting cloud layer, dynamic wet-road material smoothness/darkening during `LightRain` and `MonsoonStorm`, and periodic thunder SFX triggers during storms.
+- **Procedural & Spatial Audio (`AudioManager.cs`):** Zero-dependency lightweight audio engine (11,025 Hz compact clips for 8 GB RAM budget) providing city traffic hum, park nature/birds (distance-weighted to Gulmohar Park), monsoon rain loop, thunder, soft pentatonic background music, footsteps (wired in `PlayerController.cs`), UI clicks, and indoor/outdoor `AudioLowPassFilter` muffling.
+- **Persistent Settings (`GameSettingsData.cs`, `GameManager.cs`, `UIManager.cs`):** Added atomic JSON settings persistence (`settings.json`) with safe clamping and corruption fallback for Quality Presets (`Low`/`Medium`/`High`/`Ultra`), Resolution (`1280x720`, `1600x900`, `1920x1080`), Fullscreen/Windowed, VSync, Shadow Quality, Anti-Aliasing, URP Render Scale (`50%–100%`), Camera Sensitivity, and Master/Music/SFX/Ambient volumes.
+
+## 6. Verification Summary
+- **Standalone C# Simulation Tests (`run_tests.ps1`):** **79 passed, 0 failed** (52 Phase 1 + 21 Phase 2 + 6 Phase 3 assertions)
+- **EditMode NUnit Suite (`Assets/Tests/EditMode/SimulationTests.cs`):** 10 tests ready (requires Unity Editor Test Runner)
+- **Asset `.meta` & GUID Audit:** **102 unique GUIDs, 0 missing, 0 duplicates**
 - **Unity Editor Play Mode:** **Not executable** (`Unity.exe` is not installed on this host)
 - **Windows PC Build:** **Not generated** (requires Unity `6000.7.0f1` Editor)
 - **Android Build:** **Not generated** (requires Unity `6000.7.0f1` + Android Build Support)

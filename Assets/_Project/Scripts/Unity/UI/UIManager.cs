@@ -815,38 +815,110 @@ namespace LifeEverySecond.Unity.UI
 
         public void OpenSettingsPanel()
         {
-            OpenModal("Settings, Quality & Controls");
-            AddModalText("PC Controls: WASD Move | Right-Click Drag or [Tab] Orbit | Shift Sprint | Space Jump | E Interact | V Vehicle | I/R/M/C/J/P Panels | Esc Pause", 13, new Color(0.8f, 0.9f, 1f));
+            var gm = GameManager.Instance;
+            var s = (gm != null && gm.Settings != null) ? gm.Settings : new GameSettingsData();
+            OpenModal("Settings — Graphics, Display & Audio");
+            AddModalText("PC Controls: WASD Move | Right-Click Drag or [Tab] Orbit | Shift Sprint | Space Jump | E Interact | V Vehicle | I/R/M/C/J/P Panels | Esc Pause", 12, new Color(0.8f, 0.9f, 1f));
 
-            var cam = GameManager.Instance != null ? GameManager.Instance.cameraController : null;
-            if (cam != null)
-            {
-                AddModalText(string.Format("Camera Sensitivity: {0:0.00}", cam.mouseSensitivity), 14, Color.white);
-                var sensRow = CreateHorizontalRow(_modalBody, 38f);
-                CreateButton(sensRow, "- Sensitivity", new Color(0.24f, 0.38f, 0.56f), delegate
-                {
-                    cam.mouseSensitivity = Mathf.Max(0.06f, cam.mouseSensitivity - 0.04f);
-                    OpenSettingsPanel();
-                }, 34f);
-                CreateButton(sensRow, "+ Sensitivity", new Color(0.24f, 0.48f, 0.68f), delegate
-                {
-                    cam.mouseSensitivity = Mathf.Min(0.60f, cam.mouseSensitivity + 0.04f);
-                    OpenSettingsPanel();
-                }, 34f);
-            }
-
-            AddModalText("Graphics Quality Presets (URP):", 14, new Color(1f, 0.86f, 0.48f));
-            var qRow = CreateHorizontalRow(_modalBody, 38f);
+            // Graphics Quality Presets
+            AddModalText("Graphics Quality Presets (URP):", 13, new Color(1f, 0.86f, 0.48f));
+            var qRow = CreateHorizontalRow(_modalBody, 36f);
             string[] qNames = QualitySettings.names;
             for (int i = 0; i < qNames.Length; i++)
             {
                 int idx = i;
-                CreateButton(qRow, qNames[i], i == QualitySettings.GetQualityLevel() ? new Color(0.18f, 0.62f, 0.40f) : new Color(0.28f, 0.34f, 0.46f), delegate
+                CreateButton(qRow, qNames[i], i == s.QualityLevel ? new Color(0.18f, 0.62f, 0.40f) : new Color(0.28f, 0.34f, 0.46f), delegate
                 {
-                    GameManager.Instance.SetQualityLevel(idx);
+                    s.QualityLevel = idx;
+                    if (gm != null) gm.ApplySettings(s);
                     OpenSettingsPanel();
-                }, 34f);
+                }, 32f);
             }
+
+            // Resolution & Fullscreen
+            AddModalText(string.Format("Display: {0}x{1} | {2} | VSync: {3}", s.ResolutionWidth, s.ResolutionHeight, s.Fullscreen ? "Fullscreen" : "Windowed", s.VSync ? "ON" : "OFF"), 13, Color.white);
+            var resRow = CreateHorizontalRow(_modalBody, 36f);
+            int[] resW = new int[] { 1280, 1600, 1920 };
+            int[] resH = new int[] { 720, 900, 1080 };
+            for (int i = 0; i < resW.Length; i++)
+            {
+                int w = resW[i];
+                int h = resH[i];
+                CreateButton(resRow, w + "x" + h, (s.ResolutionWidth == w && s.ResolutionHeight == h) ? new Color(0.18f, 0.62f, 0.40f) : new Color(0.26f, 0.34f, 0.48f), delegate
+                {
+                    s.ResolutionWidth = w;
+                    s.ResolutionHeight = h;
+                    if (gm != null) gm.ApplySettings(s);
+                    OpenSettingsPanel();
+                }, 32f);
+            }
+            var dispRow = CreateHorizontalRow(_modalBody, 36f);
+            CreateButton(dispRow, s.Fullscreen ? "Switch to Windowed" : "Switch to Fullscreen", new Color(0.26f, 0.42f, 0.62f), delegate
+            {
+                s.Fullscreen = !s.Fullscreen;
+                if (gm != null) gm.ApplySettings(s);
+                OpenSettingsPanel();
+            }, 32f);
+            CreateButton(dispRow, "VSync: " + (s.VSync ? "ON" : "OFF"), s.VSync ? new Color(0.18f, 0.56f, 0.40f) : new Color(0.34f, 0.34f, 0.40f), delegate
+            {
+                s.VSync = !s.VSync;
+                if (gm != null) gm.ApplySettings(s);
+                OpenSettingsPanel();
+            }, 32f);
+
+            // Shadows, Anti-Aliasing & Render Scale
+            AddModalText(string.Format("Shadows: {0} | AA: {1}x | Render Scale: {2:0}%",
+                s.ShadowQuality == 0 ? "Off" : (s.ShadowQuality == 1 ? "Hard/Med" : "Soft/High"),
+                s.AntiAliasing, s.RenderScale * 100f), 13, Color.white);
+            var gfxRow = CreateHorizontalRow(_modalBody, 36f);
+            CreateButton(gfxRow, "Cycle Shadows", new Color(0.28f, 0.38f, 0.54f), delegate
+            {
+                s.ShadowQuality = (s.ShadowQuality + 1) % 3;
+                if (gm != null) gm.ApplySettings(s);
+                OpenSettingsPanel();
+            }, 32f);
+            CreateButton(gfxRow, "Cycle AA", new Color(0.28f, 0.38f, 0.54f), delegate
+            {
+                s.AntiAliasing = s.AntiAliasing == 0 ? 2 : (s.AntiAliasing == 2 ? 4 : 0);
+                if (gm != null) gm.ApplySettings(s);
+                OpenSettingsPanel();
+            }, 32f);
+            CreateButton(gfxRow, "Scale -10%", new Color(0.32f, 0.34f, 0.48f), delegate
+            {
+                s.RenderScale = Mathf.Max(0.5f, s.RenderScale - 0.1f);
+                if (gm != null) gm.ApplySettings(s);
+                OpenSettingsPanel();
+            }, 32f);
+            CreateButton(gfxRow, "Scale +10%", new Color(0.24f, 0.46f, 0.64f), delegate
+            {
+                s.RenderScale = Mathf.Min(1.0f, s.RenderScale + 0.1f);
+                if (gm != null) gm.ApplySettings(s);
+                OpenSettingsPanel();
+            }, 32f);
+
+            // Audio Volumes
+            AddModalText(string.Format("Audio — Master:{0:0}% | Music:{1:0}% | SFX:{2:0}% | Ambient:{3:0}%",
+                s.MasterVolume * 100f, s.MusicVolume * 100f, s.SfxVolume * 100f, s.AmbientVolume * 100f), 13, new Color(0.76f, 0.96f, 0.84f));
+            AddVolumeControlRow("Master", s.MasterVolume, delegate(float v) { s.MasterVolume = v; if (gm != null) gm.ApplySettings(s); OpenSettingsPanel(); });
+            AddVolumeControlRow("Music", s.MusicVolume, delegate(float v) { s.MusicVolume = v; if (gm != null) gm.ApplySettings(s); OpenSettingsPanel(); });
+            AddVolumeControlRow("SFX", s.SfxVolume, delegate(float v) { s.SfxVolume = v; if (gm != null) gm.ApplySettings(s); OpenSettingsPanel(); });
+            AddVolumeControlRow("Ambient", s.AmbientVolume, delegate(float v) { s.AmbientVolume = v; if (gm != null) gm.ApplySettings(s); OpenSettingsPanel(); });
+
+            // Camera Sensitivity
+            AddModalText(string.Format("Camera Sensitivity: {0:0.00}", s.MouseSensitivity), 13, Color.white);
+            var sensRow = CreateHorizontalRow(_modalBody, 34f);
+            CreateButton(sensRow, "- Sensitivity", new Color(0.24f, 0.38f, 0.56f), delegate
+            {
+                s.MouseSensitivity = Mathf.Max(0.06f, s.MouseSensitivity - 0.04f);
+                if (gm != null) gm.ApplySettings(s);
+                OpenSettingsPanel();
+            }, 30f);
+            CreateButton(sensRow, "+ Sensitivity", new Color(0.24f, 0.48f, 0.68f), delegate
+            {
+                s.MouseSensitivity = Mathf.Min(0.60f, s.MouseSensitivity + 0.04f);
+                if (gm != null) gm.ApplySettings(s);
+                OpenSettingsPanel();
+            }, 30f);
 
             if (_mobileOverlay != null)
             {
@@ -857,6 +929,19 @@ namespace LifeEverySecond.Unity.UI
                         OpenSettingsPanel();
                     });
             }
+        }
+
+        private void AddVolumeControlRow(string label, float currentVal, Action<float> onChanged)
+        {
+            var row = CreateHorizontalRow(_modalBody, 32f);
+            CreateButton(row, label + " -15%", new Color(0.28f, 0.36f, 0.50f), delegate
+            {
+                onChanged(Mathf.Clamp01(currentVal - 0.15f));
+            }, 28f);
+            CreateButton(row, label + " +15%", new Color(0.20f, 0.52f, 0.48f), delegate
+            {
+                onChanged(Mathf.Clamp01(currentVal + 0.15f));
+            }, 28f);
         }
 
         // ====================================================================

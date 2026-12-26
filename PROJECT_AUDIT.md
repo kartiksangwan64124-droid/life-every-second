@@ -4,7 +4,8 @@
 **Repository:** `e:\game\LifeEverySecond`  
 **Git Base Commit:** `8eaf50e` (backup branch preserved: `backup/pre-overhaul-2026-12-26`)  
 **Phase 1 Baseline Commit:** `7715bb3`  
-**Phase 2 Status:** Autonomous NPC life, education, career, family, reputation, and NPC-to-NPC memory implemented & verified via standalone tests (`73 passed, 0 failed`).  
+**Phase 2 Baseline Commit:** `6516edc`  
+**Phase 3 Status:** Procedural/spatial audio (`AudioManager`), persistent graphics/display/audio settings (`GameSettingsData`), wet-road rain sheen, drifting cloud layer, crosswalks/signs/playground, facial details & elderly walking cane implemented & verified via standalone tests (`79 passed, 0 failed`, `102` unique GUIDs, `0` missing, `0` duplicates).  
 **Recorded Editor Version:** `6000.7.0f1 (ea2b73bb28cf)`  
 **Host Environment Verified:** `.NET Framework 4.x csc.exe`, `.NET SDK 11.0.101`, `Library/ScriptAssemblies` from prior `6000.7.0f1` compile (`2026-12-11`); **no `Unity.exe` binary is currently installed on this Windows machine** (`C:\Program Files\Unity\Hub\Editor\6000.7.0f1` contains only `metadata.hub.json` and `modules.json`; `UnityHub/editors-v2.json` is empty).
 

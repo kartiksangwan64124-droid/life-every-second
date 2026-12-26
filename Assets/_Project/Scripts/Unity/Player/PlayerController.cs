@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using LifeEverySecond.Simulation.World;
+using LifeEverySecond.Unity.Audio;
 using LifeEverySecond.Unity.Character;
 using LifeEverySecond.Unity.Core;
 
@@ -252,9 +253,14 @@ namespace LifeEverySecond.Unity.Player
             _velocity.y += gravity * Time.deltaTime;
             _cc.Move(_velocity * Time.deltaTime);
 
+            float currentHorizSpeed = moveDir.magnitude * targetSpeed;
             if (_presenter != null)
             {
-                _presenter.TickAnimation(Time.deltaTime, moveDir.magnitude * targetSpeed);
+                _presenter.TickAnimation(Time.deltaTime, currentHorizSpeed);
+            }
+            if (_isGrounded && AudioManager.Instance != null)
+            {
+                AudioManager.Instance.NotifyFootstep(currentHorizSpeed, Time.deltaTime);
             }
 
             gm.Simulation.World.UpdatePlayerZone(

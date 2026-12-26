@@ -37,9 +37,15 @@ namespace LifeEverySecond.Unity.World
             ground.isStatic = true;
 
             // Main paved roads + dashed lane markings + crosswalks
-            CreateBox(worldRoot.transform, "Road_EastWest", new Vector3(0f, 0.01f, 0f), new Vector3(140f, 0.04f, 10f), new Color(0.15f, 0.16f, 0.18f), roadMat, 0.18f);
-            CreateBox(worldRoot.transform, "Road_NorthSouth", new Vector3(0f, 0.01f, 0f), new Vector3(10f, 0.04f, 140f), new Color(0.15f, 0.16f, 0.18f), roadMat, 0.18f);
+            var roadEW = CreateBox(worldRoot.transform, "Road_EastWest", new Vector3(0f, 0.01f, 0f), new Vector3(140f, 0.04f, 10f), new Color(0.15f, 0.16f, 0.18f), roadMat, 0.18f);
+            var roadNS = CreateBox(worldRoot.transform, "Road_NorthSouth", new Vector3(0f, 0.01f, 0f), new Vector3(10f, 0.04f, 140f), new Color(0.15f, 0.16f, 0.18f), roadMat, 0.18f);
+            if (dayNightController != null)
+            {
+                dayNightController.roadRenderers.Add(roadEW.GetComponent<Renderer>());
+                dayNightController.roadRenderers.Add(roadNS.GetComponent<Renderer>());
+            }
             BuildRoadMarkings(worldRoot.transform);
+            BuildCrosswalksAndSigns(worldRoot.transform);
 
             // Sidewalks / Footpaths with curbs
             CreateBox(worldRoot.transform, "Footpath_North", new Vector3(0f, 0.05f, 6.4f), new Vector3(140f, 0.10f, 2.4f), new Color(0.62f, 0.60f, 0.56f), footMat, 0.15f);
@@ -75,6 +81,7 @@ namespace LifeEverySecond.Unity.World
             BuildTree(worldRoot.transform, new Vector3(22f, 0f, 12f), new Color(0.86f, 0.32f, 0.14f));
             CreateInteractProp(worldRoot.transform, "Park_Bench", new Vector3(0f, 0.40f, 21.5f), new Vector3(2.6f, 0.55f, 0.85f),
                 new Color(0.45f, 0.28f, 0.16f), "Sit on Gulmohar Park Bench", PropActionKind.ParkBenchRelax);
+            BuildPlayground(worldRoot.transform, new Vector3(-8.5f, 0f, 28.5f));
 
             var parkPortal = new GameObject("Portal_Park");
             parkPortal.transform.SetParent(worldRoot.transform, false);
@@ -191,6 +198,53 @@ namespace LifeEverySecond.Unity.World
                 if (Mathf.Abs(z) < 7) continue;
                 CreateDecorBox(parent, "DashNS_" + z, new Vector3(0f, 0.035f, z), new Vector3(0.22f, 0.01f, 3.4f), white);
             }
+        }
+
+        private static void BuildCrosswalksAndSigns(Transform parent)
+        {
+            Color white = new Color(0.94f, 0.94f, 0.92f);
+            for (float offset = -3.4f; offset <= 3.5f; offset += 1.35f)
+            {
+                CreateDecorBox(parent, "ZebraN_" + offset, new Vector3(offset, 0.036f, 6.2f), new Vector3(0.65f, 0.012f, 2.2f), white);
+                CreateDecorBox(parent, "ZebraS_" + offset, new Vector3(offset, 0.036f, -6.2f), new Vector3(0.65f, 0.012f, 2.2f), white);
+                CreateDecorBox(parent, "ZebraE_" + offset, new Vector3(6.2f, 0.036f, offset), new Vector3(2.2f, 0.012f, 0.65f), white);
+                CreateDecorBox(parent, "ZebraW_" + offset, new Vector3(-6.2f, 0.036f, offset), new Vector3(2.2f, 0.012f, 0.65f), white);
+            }
+
+            // Indian road direction / speed-limit style signs near main intersection
+            BuildTrafficSign(parent, new Vector3(7.6f, 0f, 7.6f), new Color(0.14f, 0.44f, 0.78f));
+            BuildTrafficSign(parent, new Vector3(-7.6f, 0f, -7.6f), new Color(0.84f, 0.22f, 0.18f));
+            BuildTrafficSign(parent, new Vector3(24f, 0f, 7.6f), new Color(0.92f, 0.76f, 0.18f)); // School zone amber sign
+        }
+
+        private static void BuildTrafficSign(Transform parent, Vector3 pos, Color boardColor)
+        {
+            var sign = new GameObject("TrafficSign");
+            sign.transform.SetParent(parent, false);
+            sign.transform.localPosition = pos;
+            CreateDecorBox(sign.transform, "Pole", new Vector3(0f, 1.3f, 0f), new Vector3(0.10f, 2.6f, 0.10f), new Color(0.32f, 0.34f, 0.36f));
+            CreateDecorBox(sign.transform, "Board", new Vector3(0f, 2.65f, 0f), new Vector3(0.75f, 0.75f, 0.08f), boardColor);
+        }
+
+        private static void BuildPlayground(Transform parent, Vector3 pos)
+        {
+            var pg = new GameObject("ParkPlayground");
+            pg.transform.SetParent(parent, false);
+            pg.transform.localPosition = pos;
+
+            // Simple swing frame
+            Color frameColor = new Color(0.18f, 0.44f, 0.78f);
+            CreateDecorBox(pg.transform, "SwingPostL", new Vector3(-1.4f, 1.2f, 0f), new Vector3(0.16f, 2.4f, 0.16f), frameColor);
+            CreateDecorBox(pg.transform, "SwingPostR", new Vector3(1.4f, 1.2f, 0f), new Vector3(0.16f, 2.4f, 0.16f), frameColor);
+            CreateDecorBox(pg.transform, "SwingBar", new Vector3(0f, 2.4f, 0f), new Vector3(3.1f, 0.16f, 0.16f), frameColor);
+            CreateDecorBox(pg.transform, "SwingSeat1", new Vector3(-0.55f, 0.6f, 0f), new Vector3(0.5f, 0.08f, 0.35f), new Color(0.86f, 0.34f, 0.14f));
+            CreateDecorBox(pg.transform, "SwingSeat2", new Vector3(0.55f, 0.6f, 0f), new Vector3(0.5f, 0.08f, 0.35f), new Color(0.86f, 0.34f, 0.14f));
+
+            // Kids slide
+            CreateDecorBox(pg.transform, "SlidePlatform", new Vector3(3.2f, 1.1f, 0f), new Vector3(1.0f, 0.15f, 1.0f), new Color(0.92f, 0.74f, 0.18f));
+            CreateDecorBox(pg.transform, "SlideLeg", new Vector3(3.2f, 0.55f, 0f), new Vector3(0.8f, 1.1f, 0.2f), frameColor);
+            var chute = CreateDecorBox(pg.transform, "SlideChute", new Vector3(3.2f, 0.55f, 1.1f), new Vector3(0.7f, 0.1f, 2.1f), new Color(0.86f, 0.26f, 0.22f));
+            chute.transform.localRotation = Quaternion.Euler(30f, 0f, 0f);
         }
 
         private static GameObject BuildEnterableCompound(

@@ -1,12 +1,15 @@
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using LifeEverySecond.Simulation;
 using LifeEverySecond.Simulation.Character;
 using LifeEverySecond.Simulation.Core;
 using LifeEverySecond.Simulation.Events;
 using LifeEverySecond.Simulation.Save;
 using LifeEverySecond.Simulation.Time;
+using LifeEverySecond.Unity.Audio;
 using LifeEverySecond.Unity.Config;
 using LifeEverySecond.Unity.NPC;
 using LifeEverySecond.Unity.Player;
@@ -31,9 +34,11 @@ namespace LifeEverySecond.Unity.Core
 
         public SimulationManager Simulation { get; private set; }
         public SaveSystem SaveSys { get; private set; }
+        public GameSettingsData Settings { get; private set; }
 
         private int _lastAutoSaveDay = -1;
         private bool _isModalPaused;
+        private string _settingsPath;
 
         private void Awake()
         {
@@ -47,6 +52,8 @@ namespace LifeEverySecond.Unity.Core
 
             string saveDir = Path.Combine(Application.persistentDataPath, "Saves");
             SaveSys = new SaveSystem(new FileSaveStorage(saveDir));
+            _settingsPath = Path.Combine(Application.persistentDataPath, "settings.json");
+            Settings = GameSettingsData.LoadFromFile(_settingsPath);
         }
 
         private void Start()
@@ -61,6 +68,7 @@ namespace LifeEverySecond.Unity.Core
                 playerController.OnPausePressed += HandlePauseToggle;
             }
 
+            ApplySettings(Settings, false);
             SetGameplayInputActive(false);
             if (uiManager != null) uiManager.ShowMainMenu();
         }
@@ -202,7 +210,60 @@ namespace LifeEverySecond.Unity.Core
             if (names != null && index >= 0 && index < names.Length)
             {
                 QualitySettings.SetQualityLevel(index, true);
+                if (Settings != null)
+                {
+                    Settings.QualityLevel = index;
+                    string err;
+                    GameSettingsData.SaveToFile(Settings, _settingsPath, out err);
+                }
                 if (uiManager != null) uiManager.ShowNotificationToast("Graphics Quality: " + names[index]);
+            }
+        }
+
+        public void ApplySettings(GameSettingsData data, bool saveToDisk = true)
+        {
+            if (data == null) return;
+            data.Clamp();
+            Settings = data;
+
+            string[] names = QualitySettings.names;
+            if (names != null && data.QualityLevel >= 0 && data.QualityLevel < names.Length)
+            {
+                QualitySettings.SetQualityLevel(data.QualityLevel, true);
+            }
+
+            QualitySettings.vSyncCount = data.VSync ? 1 : 0;
+            QualitySettings.antiAliasing = data.AntiAliasing;
+            if (data.ShadowQuality == 0) QualitySettings.shadows = ShadowQuality.Disable;
+            else if (data.ShadowQuality == 1) QualitySettings.shadows = ShadowQuality.HardOnly;
+            else QualitySettings.shadows = ShadowQuality.All;
+
+            var urpAsset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (urpAsset != null)
+            {
+                urpAsset.renderScale = data.RenderScale;
+                urpAsset.msaaSampleCount = data.AntiAliasing == 0 ? 1 : data.AntiAliasing;
+            }
+
+            if (!Application.isEditor)
+            {
+                Screen.SetResolution(data.ResolutionWidth, data.ResolutionHeight, data.Fullscreen);
+            }
+
+            if (cameraController != null)
+            {
+                cameraController.mouseSensitivity = data.MouseSensitivity;
+            }
+
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.SetVolumes(data.MasterVolume, data.MusicVolume, data.SfxVolume, data.AmbientVolume);
+            }
+
+            if (saveToDisk && !string.IsNullOrEmpty(_settingsPath))
+            {
+                string err;
+                GameSettingsData.SaveToFile(data, _settingsPath, out err);
             }
         }
 

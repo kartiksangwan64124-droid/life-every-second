@@ -283,5 +283,47 @@ namespace LifeEverySecond.Tests
                 if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
             }
         }
+
+        [Test]
+        public void Phase3_GameSettingsData_ClampsPersistsAndRecoversFromCorruption()
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), "LifeEverySecondCfgEdit_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                string path = Path.Combine(tempDir, "settings.json");
+                var s = new GameSettingsData
+                {
+                    QualityLevel = 99,
+                    ResolutionWidth = 1920,
+                    ResolutionHeight = 1080,
+                    Fullscreen = false,
+                    VSync = false,
+                    AntiAliasing = 3,
+                    RenderScale = 0.8f,
+                    MasterVolume = 1.4f,
+                    AmbientVolume = -0.2f
+                };
+                string err;
+                Assert.IsTrue(GameSettingsData.SaveToFile(s, path, out err), err);
+                var loaded = GameSettingsData.LoadFromFile(path);
+                Assert.AreEqual(3, loaded.QualityLevel);
+                Assert.AreEqual(1920, loaded.ResolutionWidth);
+                Assert.AreEqual(1080, loaded.ResolutionHeight);
+                Assert.IsFalse(loaded.Fullscreen);
+                Assert.IsFalse(loaded.VSync);
+                Assert.AreEqual(2, loaded.AntiAliasing);
+                Assert.AreEqual(1.0f, loaded.MasterVolume, 0.01f);
+                Assert.AreEqual(0.0f, loaded.AmbientVolume, 0.01f);
+
+                File.WriteAllText(path, "{ INVALID");
+                var fallback = GameSettingsData.LoadFromFile(path);
+                Assert.AreEqual(1, fallback.QualityLevel);
+                Assert.AreEqual(1280, fallback.ResolutionWidth);
+            }
+            finally
+            {
+                if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+            }
+        }
     }
 }
