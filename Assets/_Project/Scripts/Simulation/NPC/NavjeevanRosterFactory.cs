@@ -130,15 +130,30 @@ namespace LifeEverySecond.Simulation.NPC
                 new string[] { "Ambition", "Punctuality" }, new string[] { "Poor hygiene" },
                 world, RelationshipType.Acquaintance, 35f, 32f, 44f, 15f, relationships, rng));
 
-            // Seed initial realistic NPC-to-NPC bonds
+            // Seed initial realistic NPC-to-NPC bonds & family links
             relationships.SetNpcPairBond("npc_father", "npc_mother", 92f);
             relationships.SetNpcPairBond("npc_father", "npc_sister", 86f);
             relationships.SetNpcPairBond("npc_mother", "npc_sister", 90f);
             relationships.SetNpcPairBond("npc_kabir", "npc_arjun", 42f);
             relationships.SetNpcPairBond("npc_kabir", "npc_riya", 62f);
-            relationships.SetNpcPairBond("npc_priya", "npc_rohan", 58f);
+            relationships.SetNpcPairBond("npc_priya", "npc_rohan", 68f);
             relationships.SetNpcPairBond("npc_vikram", "npc_sunita", 64f);
             relationships.SetNpcPairBond("npc_harish", "npc_kamla", 74f);
+
+            // Wire initial married couple & parent-child links
+            for (int i = 0; i < roster.Count; i++)
+            {
+                NPCProfile n = roster[i];
+                if (n.Id == "npc_father" || n.Id == "npc_mother")
+                {
+                    n.IsMarried = true;
+                    n.ChildrenNpcIds.Add("npc_sister");
+                }
+                else if (n.Id == "npc_sister")
+                {
+                    n.ParentNpcId = "npc_father";
+                }
+            }
 
             return roster;
         }
@@ -185,10 +200,24 @@ namespace LifeEverySecond.Simulation.NPC
                 LastAutonomousChatDay = -1,
                 LastAutonomousLifeTickDay = -1,
                 WalletINR = 0f,
+                Hunger = 88f,
                 Energy = 92f,
                 Stress = 5f,
+                SocialNeed = 82f,
                 CurrentGoalProgress = 10f,
+                EducationLevel = NPCEducationLevel.None,
+                SchoolGrade = 0,
+                SkillScore = 10f,
+                CareerTitle = "Child",
+                CareerLevel = 0,
+                IsEmployed = false,
+                MonthlySalaryINR = 0f,
+                SocialReputation = 55f,
+                Loyalty = 85f,
                 PartnerNpcId = string.Empty,
+                IsMarried = false,
+                ParentNpcId = "Player",
+                ChildrenNpcIds = new List<string>(),
                 RecentConversationLines = new List<string>()
             };
         }
@@ -261,10 +290,24 @@ namespace LifeEverySecond.Simulation.NPC
                 LastAutonomousChatDay = -1,
                 LastAutonomousLifeTickDay = -1,
                 WalletINR = walletInr,
+                Hunger = 84f,
                 Energy = 85f,
                 Stress = 18f,
+                SocialNeed = 72f,
                 CurrentGoalProgress = 25f,
+                EducationLevel = age <= 17 && age >= 6 ? NPCEducationLevel.School : (age <= 22 && age >= 18 ? NPCEducationLevel.College : (age >= 23 ? NPCEducationLevel.Graduated : NPCEducationLevel.None)),
+                SchoolGrade = age >= 6 && age <= 17 ? age - 5 : (age >= 18 ? 12 : 0),
+                SkillScore = age <= 12 ? 22f : (age <= 17 ? 42f : 65f + ambition * 20f),
+                CareerTitle = role,
+                CareerLevel = age >= 18 && age < 65 ? 2 : 0,
+                IsEmployed = age >= 18 && age < 65,
+                MonthlySalaryINR = age >= 18 && age < 65 ? (18000f + ambition * 42000f) : 0f,
+                SocialReputation = 50f + integrity * 25f,
+                Loyalty = 45f + integrity * 35f,
                 PartnerNpcId = id == "npc_father" ? "npc_mother" : (id == "npc_mother" ? "npc_father" : string.Empty),
+                IsMarried = id == "npc_father" || id == "npc_mother",
+                ParentNpcId = string.Empty,
+                ChildrenNpcIds = new List<string>(),
                 RecentConversationLines = new List<string>()
             };
         }

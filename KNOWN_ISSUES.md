@@ -3,7 +3,7 @@
 ## 1. Environment / Tooling Constraints
 - **Unity Editor binary not installed on this host:** `C:\Program Files\Unity\Hub\Editor\6000.7.0f1` only contains `metadata.hub.json` and `modules.json` (`Unity.exe` is absent). Therefore:
   - Live Unity Editor asset re-import, URP shader compilation, Play Mode testing, EditMode Test Runner execution inside Unity, Windows `.exe` generation, and Android `.apk`/`.aab` generation **could not be executed** in this session.
-  - Pure C# simulation code (`Assets/_Project/Scripts/Simulation/`) **was compiled and verified** via `csc.exe` (`52 passed, 0 failed`).
+  - Pure C# simulation code (`Assets/_Project/Scripts/Simulation/`) **was compiled and verified** via `csc.exe` (**73 passed, 0 failed**).
   - Unity runtime scripts (`Assets/_Project/Scripts/Unity/`) could not be re-compiled against `UnityEngine.dll` because `Unity.exe` and its `Editor/Data/Managed/` DLLs are not present.
 
 ## 2. Visual & External Asset Limitations
@@ -16,6 +16,6 @@
 
 ## 3. Gameplay Depth Items for Future Iterations
 - **Static Driving Vehicles:** Purchased bicycles and scooters multiply player movement speed and toggle with `[V]`, while parked ambient cars decorate the streets; visible rideable 3D bike/scooter meshes and moving traffic splines can be added next.
-- **NPC Aging & Dynamic Visuals:** NPCs age yearly and update hair/scale via `CharacterVisualPresenter`, and children born to the player spawn as NPCs; full multi-generation autonomous family trees and NPC-driven weddings are not yet implemented.
+- **Autonomous NPC Children & Multi-Generation Trees:** Phase 2 implemented NPC-to-NPC friendships, conflicts, reconciliation, adult romance, autonomous NPC weddings, and initial parent-child family links; autonomous NPC-to-NPC childbirth and 3+ generation inheritance trees are future enhancements.
 - **Optional External AI HTTP Adapter:** `OptionalExternalAIDialogueProvider` provides the validated, provider-independent interface and safe rule-based fallback, but does not ship a hardcoded cloud HTTP endpoint or API key.
-- **Reflection Probe Baking:** `Navjeevan_ReflectionProbe` is added as a `Baked` probe in the builder; in Unity Editor, baking scene lighting / converting it to `Realtime` on Play is recommended for live dynamic reflections.
+- **Environmental Audio & Settings (Phase 3):** Spatial audio, monsoon rain ambience, audio volume sliders, and resolution/fullscreen settings remain planned for Phase 3/4.

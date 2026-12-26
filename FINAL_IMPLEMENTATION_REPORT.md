@@ -30,8 +30,19 @@
 - Upgraded `NavjeevanNeighborhoodBuilder.cs` with enterable buildings (open doorways + interior floors/furniture for Home, School, Kirana Shop, Hospital, Workplace), road lane markings, curbs, multi-layered Gulmohar trees, park plaza & pond, parked ambient cars, and a `ReflectionProbe`.
 - Upgraded `DayNightCycleController.cs` with dynamic sky/fog, seasonal lighting tints, and monsoon rain `ParticleSystem`.
 
-## 4. Verification Summary
-- **Standalone C# Simulation Tests (`run_tests.ps1`):** **52 passed, 0 failed**
+## 4. Phase 2 — Advanced Autonomous NPC Intelligence
+- **Expanded NPC Life Profile (`NPCProfile.cs`):** Added `NPCEducationLevel`, `Hunger`, `SocialNeed`, `SchoolGrade`, `SkillScore`, `CareerTitle`, `CareerLevel`, `IsEmployed`, `MonthlySalaryINR`, `SocialReputation`, `Loyalty`, `IsMarried`, `ParentNpcId`, `ChildrenNpcIds`, and `GetLifeStage()`.
+- **Initial Family & Roster Wiring (`NavjeevanRosterFactory.cs`):** Seeded education, employment, salary, reputation, loyalty, and family links (`npc_father` and `npc_mother` married with `npc_sister` as child), plus defaults for `CreateChildNpc`.
+- **NPC-to-NPC Memory (`NPCMemorySystem.cs`):** Added `RecordNpcToNpcMemory(...)` and `RecallMemoriesInvolving(...)` for relationship-specific persistent memory retrieval.
+- **Autonomous Daily Life & Social Engine (`NPCSystem.cs`):**
+  - `RunNpcAutonomousDailyLife(npc, totalSimDay, rng)` runs event-driven daily ticks (no per-frame heavy AI) for needs, School -> College -> Graduated progression (with graduation memory), employed earnings, skill-based promotions, burnout-driven unemployment & job-search recovery, retirement at 65+, and emotional state resolution.
+  - `ExecuteNpcPairInteraction(a, b, totalSimDay, rng)` drives autonomous friendships, conflicts/arguments, apologies/reconciliation, 18+ non-family romance, and autonomous adult marriage (21+ with high bond), logging persistent NPC-to-NPC memories.
+  - Player reputation (`sim.Stats.Reputation`) passed from `UIManager.cs` into `InteractWithPlayer(...)` to scale trust, affection, and respect gains.
+- **Save/Load v2 Compatibility (`NPCSystem.ToList` / `LoadFromList`):** Persists all new Phase 2 NPC fields with safe backward-compatible defaults.
+
+## 5. Verification Summary
+- **Standalone C# Simulation Tests (`run_tests.ps1`):** **73 passed, 0 failed** (52 Phase 1 + 21 Phase 2 assertions)
+- **EditMode NUnit Suite (`Assets/Tests/EditMode/SimulationTests.cs`):** 9 tests ready (requires Unity Editor Test Runner)
 - **Asset `.meta` & GUID Audit:** **99 unique GUIDs, 0 missing, 0 duplicates**
 - **Unity Editor Play Mode:** **Not executable** (`Unity.exe` is not installed on this host)
 - **Windows PC Build:** **Not generated** (requires Unity `6000.7.0f1` Editor)

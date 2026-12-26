@@ -206,6 +206,103 @@ namespace LifeEverySecond.StandaloneTests
                 if (Directory.Exists(saveDir)) Directory.Delete(saveDir, true);
             }
 
+            // 8. Phase 2: Advanced Autonomous NPC Intelligence
+            var p2Sim = new SimulationManager("Aarav P2", GenderOption.Male, 2026, StartingLifeMode.MvpAgeTen);
+
+            // 8a. Family relationships wired in initial roster
+            var father = p2Sim.NPCs.GetById("npc_father");
+            var mother = p2Sim.NPCs.GetById("npc_mother");
+            var sister = p2Sim.NPCs.GetById("npc_sister");
+            AssertTrue(father.IsMarried && mother.IsMarried && father.PartnerNpcId == "npc_mother" && mother.PartnerNpcId == "npc_father", "Initial married parents wired");
+            AssertTrue(father.ChildrenNpcIds.Contains("npc_sister") && mother.ChildrenNpcIds.Contains("npc_sister") && sister.ParentNpcId == "npc_father", "Initial parent-child links wired");
+
+            // 8b. Independent daily routine, education progression (School -> College -> Graduated)
+            var kabir = p2Sim.NPCs.GetById("npc_kabir");
+            AssertTrue(kabir.EducationLevel == NPCEducationLevel.School, "NPC Kabir starts in School");
+            float kabirSkillStart = kabir.SkillScore;
+            p2Sim.NPCs.RunNpcAutonomousDailyLife(kabir, 1, p2Sim.Rng);
+            AssertTrue(kabir.SkillScore > kabirSkillStart, "Daily routine grows NPC school skill");
+
+            kabir.AgeYears = 19;
+            p2Sim.NPCs.RunNpcAutonomousDailyLife(kabir, 2, p2Sim.Rng);
+            AssertTrue(kabir.EducationLevel == NPCEducationLevel.College, "NPC advances from School to College at 19");
+
+            kabir.AgeYears = 23;
+            p2Sim.NPCs.RunNpcAutonomousDailyLife(kabir, 3, p2Sim.Rng);
+            AssertTrue(kabir.EducationLevel == NPCEducationLevel.Graduated, "NPC graduates from College at 23");
+            AssertTrue(p2Sim.NpcMemories.RecallMemoriesInvolving("npc_kabir", "graduated", 3).Count > 0, "Graduation recorded in NPC memory");
+
+            // 8c. Employment earnings, promotion & retirement
+            var priya = p2Sim.NPCs.GetById("npc_priya");
+            float priyaWalletStart = priya.WalletINR;
+            int priyaLevelStart = priya.CareerLevel;
+            priya.SkillScore = 95f;
+            for (int day = 10; day < 410; day++)
+            {
+                p2Sim.NPCs.RunNpcAutonomousDailyLife(priya, day, p2Sim.Rng);
+            }
+            AssertTrue(priya.WalletINR > priyaWalletStart, "Employed NPC earns daily salary");
+            AssertTrue(priya.CareerLevel > priyaLevelStart, "Skilled employed NPC earns promotion");
+
+            var harish = p2Sim.NPCs.GetById("npc_harish");
+            harish.AgeYears = 66;
+            harish.IsEmployed = true;
+            p2Sim.NPCs.RunNpcAutonomousDailyLife(harish, 500, p2Sim.Rng);
+            AssertTrue(!harish.IsEmployed && harish.CareerTitle == "Retired Elder", "NPC retires gracefully at 65+");
+
+            // 8d. NPC-to-NPC friendship, conflict, reconciliation & adult marriage
+            var rohan = p2Sim.NPCs.GetById("npc_rohan");
+            float bondBefore = p2Sim.Relationships.GetNpcPairBond("npc_priya", "npc_rohan");
+            p2Sim.Relationships.SetNpcPairBond("npc_priya", "npc_rohan", 60f);
+            p2Sim.NPCs.ExecuteNpcPairInteraction(priya, rohan, 100, p2Sim.Rng);
+            AssertTrue(p2Sim.Relationships.GetNpcPairBond("npc_priya", "npc_rohan") > 60f, "NPC pair interaction builds friendship bond");
+
+            // Force high bond for romance & marriage check (both 18+/21+, non-family)
+            p2Sim.Relationships.SetNpcPairBond("npc_priya", "npc_rohan", 80f);
+            p2Sim.NPCs.ExecuteNpcPairInteraction(priya, rohan, 101, p2Sim.Rng);
+            AssertTrue(priya.PartnerNpcId == "npc_rohan" && rohan.PartnerNpcId == "npc_priya", "Adult non-family NPCs form romantic partnership");
+            p2Sim.Relationships.SetNpcPairBond("npc_priya", "npc_rohan", 92f);
+            bool npcMarried = false;
+            for (int day = 102; day < 140 && !npcMarried; day++)
+            {
+                p2Sim.NPCs.ExecuteNpcPairInteraction(priya, rohan, day, p2Sim.Rng);
+                npcMarried = priya.IsMarried && rohan.IsMarried;
+            }
+            AssertTrue(npcMarried, "Adult partnered NPCs marry autonomously when bond high");
+
+            // Persistent NPC-to-NPC memory retrieval
+            AssertTrue(p2Sim.NpcMemories.RecallMemoriesInvolving("npc_priya", "Rohan", 5).Count > 0, "NPC remembers interactions involving another NPC");
+
+            // 8e. Player reputation modifies NPC interaction deltas
+            var highRepSim = new SimulationManager("Hero", GenderOption.Male, 888, StartingLifeMode.MvpAgeTen);
+            var lowRepSim = new SimulationManager("Rogue", GenderOption.Male, 888, StartingLifeMode.MvpAgeTen);
+            var highRes = highRepSim.NPCs.InteractWithPlayer("npc_kabir", PlayerInteractionAction.HelpTask, 12, highRepSim.Needs, 100, "01/04/2026", "Hero", 50f, "", 95f);
+            var lowRes = lowRepSim.NPCs.InteractWithPlayer("npc_kabir", PlayerInteractionAction.HelpTask, 12, lowRepSim.Needs, 100, "01/04/2026", "Rogue", 50f, "", 10f);
+            AssertTrue(highRes.TrustDelta > lowRes.TrustDelta, "High player reputation yields stronger trust gains");
+
+            // 8f. Save/Load v2 preserves Phase 2 NPC fields
+            string p2Dir = Path.Combine(Path.GetTempPath(), "LifeEverySecondP2_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var p2Save = new SaveSystem(new FileSaveStorage(p2Dir));
+                string err;
+                AssertTrue(p2Save.Save(p2Sim, "phase2_slot", out err), "Phase 2 save succeeds: " + err);
+                var p2Loaded = new SimulationManager("Blank", GenderOption.Male, 1, StartingLifeMode.FromConception);
+                AssertTrue(p2Save.Load(p2Loaded, "phase2_slot", out err), "Phase 2 load succeeds: " + err);
+
+                var lPriya = p2Loaded.NPCs.GetById("npc_priya");
+                var lFather = p2Loaded.NPCs.GetById("npc_father");
+                var lKabir = p2Loaded.NPCs.GetById("npc_kabir");
+                AssertTrue(lKabir.EducationLevel == NPCEducationLevel.Graduated, "Save/Load preserves NPC EducationLevel");
+                AssertTrue(lPriya.IsMarried && lPriya.PartnerNpcId == "npc_rohan", "Save/Load preserves NPC marriage & partner");
+                AssertTrue(lPriya.CareerLevel == priya.CareerLevel && lPriya.MonthlySalaryINR == priya.MonthlySalaryINR, "Save/Load preserves NPC career level & salary");
+                AssertTrue(lFather.ChildrenNpcIds.Contains("npc_sister"), "Save/Load preserves NPC parent-child links");
+            }
+            finally
+            {
+                if (Directory.Exists(p2Dir)) Directory.Delete(p2Dir, true);
+            }
+
             Console.WriteLine(string.Format("Results: {0} passed, {1} failed", _passed, _failed));
             Environment.Exit(_failed == 0 ? 0 : 1);
         }

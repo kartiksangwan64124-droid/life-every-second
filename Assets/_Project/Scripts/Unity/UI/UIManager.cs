@@ -519,7 +519,7 @@ namespace LifeEverySecond.Unity.UI
                 {
                     if (sim.Inventory.ConsumeItem("mithai_box", 1))
                     {
-                        var outc = sim.NPCs.InteractWithPlayer(npc.Id, PlayerInteractionAction.GiveGift, sim.LifeCycle.AgeYears, sim.Needs, sim.Time.TotalSimMinutes, sim.Time.Current.FormatDate(), sim.Stats.FullName, sim.Stats.Charisma, sim.World.CurrentWeather.ToString());
+                        var outc = sim.NPCs.InteractWithPlayer(npc.Id, PlayerInteractionAction.GiveGift, sim.LifeCycle.AgeYears, sim.Needs, sim.Time.TotalSimMinutes, sim.Time.Current.FormatDate(), sim.Stats.FullName, sim.Stats.Charisma, sim.World.CurrentWeather.ToString(), sim.Stats.Reputation);
                         RenderDialogueContent(npc, outc);
                     }
                 });
@@ -561,7 +561,7 @@ namespace LifeEverySecond.Unity.UI
             AddModalButton(label, color, delegate
             {
                 var sim = GameManager.Instance.Simulation;
-                var outcome = sim.NPCs.InteractWithPlayer(npc.Id, action, sim.LifeCycle.AgeYears, sim.Needs, sim.Time.TotalSimMinutes, sim.Time.Current.FormatDate(), sim.Stats.FullName, sim.Stats.Charisma, sim.World.CurrentWeather.ToString());
+                var outcome = sim.NPCs.InteractWithPlayer(npc.Id, action, sim.LifeCycle.AgeYears, sim.Needs, sim.Time.TotalSimMinutes, sim.Time.Current.FormatDate(), sim.Stats.FullName, sim.Stats.Charisma, sim.World.CurrentWeather.ToString(), sim.Stats.Reputation);
                 sim.AdvanceSimMinutes(15);
                 RenderDialogueContent(npc, outcome);
             });

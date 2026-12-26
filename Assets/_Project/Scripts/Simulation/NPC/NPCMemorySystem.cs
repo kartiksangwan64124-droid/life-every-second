@@ -120,6 +120,51 @@ namespace LifeEverySecond.Simulation.NPC
             return RecallContextualMemories(npcId, string.Empty, maxCount);
         }
 
+        public bool RecordNpcToNpcMemory(
+            string ownerNpcId,
+            string otherNpcName,
+            MemoryEventType eventType,
+            string summary,
+            long simMinutes,
+            string formattedDate,
+            float emotionalSignificance,
+            float importance,
+            float relationshipImpact)
+        {
+            string people = string.IsNullOrEmpty(otherNpcName) ? "Neighbour" : otherNpcName;
+            return RecordMemory(ownerNpcId, eventType, summary, simMinutes, formattedDate, people, emotionalSignificance, importance, relationshipImpact);
+        }
+
+        public List<NPCMemoryEntry> RecallMemoriesInvolving(string npcId, string personNameKeyword, int maxCount = 5)
+        {
+            List<NPCMemoryEntry> list;
+            if (!_memoriesByNpc.TryGetValue(npcId, out list) || list.Count == 0)
+            {
+                return new List<NPCMemoryEntry>();
+            }
+
+            string kw = string.IsNullOrEmpty(personNameKeyword) ? string.Empty : personNameKeyword.ToLowerInvariant();
+            var filtered = new List<NPCMemoryEntry>();
+            for (int i = 0; i < list.Count; i++)
+            {
+                NPCMemoryEntry m = list[i];
+                if (string.IsNullOrEmpty(kw)
+                    || (!string.IsNullOrEmpty(m.PeopleInvolved) && m.PeopleInvolved.ToLowerInvariant().Contains(kw))
+                    || (!string.IsNullOrEmpty(m.Summary) && m.Summary.ToLowerInvariant().Contains(kw)))
+                {
+                    filtered.Add(m);
+                }
+            }
+
+            filtered.Sort(delegate(NPCMemoryEntry a, NPCMemoryEntry b)
+            {
+                return ScoreMemory(b, kw).CompareTo(ScoreMemory(a, kw));
+            });
+
+            if (filtered.Count > maxCount) filtered.RemoveRange(maxCount, filtered.Count - maxCount);
+            return filtered;
+        }
+
         public List<NPCMemoryEntry> RecallContextualMemories(string npcId, string contextKeyword, int maxCount = 5)
         {
             List<NPCMemoryEntry> list;

@@ -208,5 +208,80 @@ namespace LifeEverySecond.Tests
                 if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
             }
         }
+
+        [Test]
+        public void Phase2_NPCAutonomousLifeEducationCareerMarriageAndSaveRoundTrip()
+        {
+            var sim = new SimulationManager("Aarav P2", GenderOption.Male, 2026, StartingLifeMode.MvpAgeTen);
+
+            // Family links
+            var father = sim.NPCs.GetById("npc_father");
+            var mother = sim.NPCs.GetById("npc_mother");
+            var sister = sim.NPCs.GetById("npc_sister");
+            Assert.IsTrue(father.IsMarried && mother.IsMarried);
+            Assert.IsTrue(father.ChildrenNpcIds.Contains("npc_sister"));
+            Assert.AreEqual("npc_father", sister.ParentNpcId);
+
+            // Education progression
+            var kabir = sim.NPCs.GetById("npc_kabir");
+            Assert.AreEqual(NPCEducationLevel.School, kabir.EducationLevel);
+            kabir.AgeYears = 19;
+            sim.NPCs.RunNpcAutonomousDailyLife(kabir, 2, sim.Rng);
+            Assert.AreEqual(NPCEducationLevel.College, kabir.EducationLevel);
+            kabir.AgeYears = 23;
+            sim.NPCs.RunNpcAutonomousDailyLife(kabir, 3, sim.Rng);
+            Assert.AreEqual(NPCEducationLevel.Graduated, kabir.EducationLevel);
+
+            // Employment earnings & promotion
+            var priya = sim.NPCs.GetById("npc_priya");
+            float startWallet = priya.WalletINR;
+            int startLevel = priya.CareerLevel;
+            priya.SkillScore = 95f;
+            for (int day = 10; day < 410; day++)
+            {
+                sim.NPCs.RunNpcAutonomousDailyLife(priya, day, sim.Rng);
+            }
+            Assert.Greater(priya.WalletINR, startWallet);
+            Assert.Greater(priya.CareerLevel, startLevel);
+
+            // Adult NPC-to-NPC romance, marriage & memory
+            var rohan = sim.NPCs.GetById("npc_rohan");
+            sim.Relationships.SetNpcPairBond("npc_priya", "npc_rohan", 80f);
+            sim.NPCs.ExecuteNpcPairInteraction(priya, rohan, 101, sim.Rng);
+            Assert.AreEqual("npc_rohan", priya.PartnerNpcId);
+            sim.Relationships.SetNpcPairBond("npc_priya", "npc_rohan", 92f);
+            bool married = false;
+            for (int day = 102; day < 140 && !married; day++)
+            {
+                sim.NPCs.ExecuteNpcPairInteraction(priya, rohan, day, sim.Rng);
+                married = priya.IsMarried && rohan.IsMarried;
+            }
+            Assert.IsTrue(married);
+            Assert.Greater(sim.NpcMemories.RecallMemoriesInvolving("npc_priya", "Rohan", 5).Count, 0);
+
+            // Reputation modifier
+            var highRep = sim.NPCs.InteractWithPlayer("npc_kabir", PlayerInteractionAction.HelpTask, 12, sim.Needs, 100, "01/04/2026", "Hero", 50f, "", 95f);
+            var lowRep = sim.NPCs.InteractWithPlayer("npc_kabir", PlayerInteractionAction.HelpTask, 12, sim.Needs, 105, "01/04/2026", "Rogue", 50f, "", 10f);
+            Assert.Greater(highRep.TrustDelta, lowRep.TrustDelta);
+
+            // Save/Load v2 persistence of Phase 2 NPC fields
+            string tempDir = Path.Combine(Path.GetTempPath(), "LifeEverySecondP2Edit_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var saveSys = new SaveSystem(new FileSaveStorage(tempDir));
+                string err;
+                Assert.IsTrue(saveSys.Save(sim, "p2_slot", out err), err);
+                var loaded = new SimulationManager("Temp", GenderOption.Male, 1, StartingLifeMode.FromConception);
+                Assert.IsTrue(saveSys.Load(loaded, "p2_slot", out err), err);
+                Assert.AreEqual(NPCEducationLevel.Graduated, loaded.NPCs.GetById("npc_kabir").EducationLevel);
+                Assert.IsTrue(loaded.NPCs.GetById("npc_priya").IsMarried);
+                Assert.AreEqual(priya.CareerLevel, loaded.NPCs.GetById("npc_priya").CareerLevel);
+                Assert.IsTrue(loaded.NPCs.GetById("npc_father").ChildrenNpcIds.Contains("npc_sister"));
+            }
+            finally
+            {
+                if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+            }
+        }
     }
 }

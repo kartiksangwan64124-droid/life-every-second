@@ -2,7 +2,9 @@
 
 **Audit Date:** 2026-12-26  
 **Repository:** `e:\game\LifeEverySecond`  
-**Git Base Commit:** `8eaf50e` (backup branch created: `backup/pre-overhaul-2026-12-26`)  
+**Git Base Commit:** `8eaf50e` (backup branch preserved: `backup/pre-overhaul-2026-12-26`)  
+**Phase 1 Baseline Commit:** `7715bb3`  
+**Phase 2 Status:** Autonomous NPC life, education, career, family, reputation, and NPC-to-NPC memory implemented & verified via standalone tests (`73 passed, 0 failed`).  
 **Recorded Editor Version:** `6000.7.0f1 (ea2b73bb28cf)`  
 **Host Environment Verified:** `.NET Framework 4.x csc.exe`, `.NET SDK 11.0.101`, `Library/ScriptAssemblies` from prior `6000.7.0f1` compile (`2026-12-11`); **no `Unity.exe` binary is currently installed on this Windows machine** (`C:\Program Files\Unity\Hub\Editor\6000.7.0f1` contains only `metadata.hub.json` and `modules.json`; `UnityHub/editors-v2.json` is empty).
 
@@ -10,7 +12,7 @@
 
 ## 1. Executive Summary
 
-The repository has a clean, modular separation between `LifeEverySecond.Simulation` (`noEngineReferences: true`) and `LifeEverySecond.Unity`, plus `LifeEverySecond.Editor` and `LifeEverySecond.Tests`. Existing standalone tests pass (`25 passed, 0 failed` via `run_tests.ps1`), and the `2026-12-11` Unity `6000.7.0f1` build compiled the existing scripts with warnings. However, the project has critical configuration omissions, incomplete gameplay loops across life stages, disconnected decision tags, flat procedural placeholder visuals, legacy UI (`UnityEngine.UI.Text` instead of TextMeshPro), missing mobile touch controls, and save-integrity/performance gaps.
+The repository has a clean, modular separation between `LifeEverySecond.Simulation` (`noEngineReferences: true`) and `LifeEverySecond.Unity`, plus `LifeEverySecond.Editor` and `LifeEverySecond.Tests`. Following Phase 1 (`7715bb3`) and Phase 2, standalone tests pass (**73 passed, 0 failed** via `run_tests.ps1`), covering the full human lifecycle, URP config repairs, consequence engine, save/load v2 checksum & `.bak` recovery, and autonomous NPC life (school->college->graduated, jobs/salary/promotions/unemployment/retirement, family links, adult NPC-to-NPC romance/marriage, player reputation effects, and persistent NPC-to-NPC memories). Unity Editor Play Mode and Windows/Android builds remain pending installation of `Unity.exe` `6000.7.0f1`.
 
 ---
 

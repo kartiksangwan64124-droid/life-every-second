@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using LifeEverySecond.Simulation.LifeCycle;
 using LifeEverySecond.Simulation.World;
 
 namespace LifeEverySecond.Simulation.NPC
@@ -19,6 +20,14 @@ namespace LifeEverySecond.Simulation.NPC
         Full = 0,
         Simplified = 1,
         Statistical = 2
+    }
+
+    public enum NPCEducationLevel
+    {
+        None = 0,
+        School = 1,
+        College = 2,
+        Graduated = 3
     }
 
     public sealed class PersonalityProfile
@@ -77,10 +86,31 @@ namespace LifeEverySecond.Simulation.NPC
         public int LastAutonomousChatDay;
         public int LastAutonomousLifeTickDay;
         public float WalletINR;
-        public float Energy;
-        public float Stress;
+        public float Hunger;              // 0..100
+        public float Energy;              // 0..100
+        public float Stress;              // 0..100
+        public float SocialNeed;          // 0..100
         public float CurrentGoalProgress; // 0..100
+
+        // Phase 2: Education, Career, Reputation & Family
+        public NPCEducationLevel EducationLevel;
+        public int SchoolGrade;           // 0..12
+        public float SkillScore;          // 0..100
+        public string CareerTitle;
+        public int CareerLevel;           // 0..5
+        public bool IsEmployed;
+        public float MonthlySalaryINR;
+        public float SocialReputation;    // 0..100
+        public float Loyalty;             // 0..100
         public string PartnerNpcId;
+        public bool IsMarried;
+        public string ParentNpcId;
+        public List<string> ChildrenNpcIds;
         public List<string> RecentConversationLines;
+
+        public LifeStage GetLifeStage()
+        {
+            return LifeCycleSystem.ComputeStageForAge(AgeYears);
+        }
     }
 }
