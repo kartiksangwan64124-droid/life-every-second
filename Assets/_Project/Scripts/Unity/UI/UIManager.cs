@@ -21,6 +21,7 @@ namespace LifeEverySecond.Unity.UI
     {
         private Canvas _canvas;
         private Font _font;
+        private MobileControlsOverlay _mobileOverlay;
 
         // Top-level Screen Panels
         private GameObject _mainMenuPanel;
@@ -36,9 +37,11 @@ namespace LifeEverySecond.Unity.UI
         private Text _hudClock;
         private Text _hudZone;
         private Text _hudNeedsText;
+        private Image[] _needBars;
         private Text _hudPromptText;
         private Text _toastText;
         private float _toastTimer;
+        private float _hudRefreshTimer;
 
         // Character Creation State
         private InputField _nameInput;
@@ -80,7 +83,13 @@ namespace LifeEverySecond.Unity.UI
 
             if (_hudPanel != null && _hudPanel.activeSelf && GameManager.Instance != null && GameManager.Instance.Simulation != null)
             {
-                RefreshGameplayHud();
+                // Throttled HUD refresh (~5 Hz) to eliminate per-frame string allocations
+                _hudRefreshTimer -= Time.deltaTime;
+                if (_hudRefreshTimer <= 0f)
+                {
+                    _hudRefreshTimer = 0.20f;
+                    RefreshGameplayHud();
+                }
                 HandleHudHotkeys();
             }
         }
@@ -95,12 +104,14 @@ namespace LifeEverySecond.Unity.UI
             else if (kb.mKey.wasPressedThisFrame) OpenMapPanel();
             else if (kb.cKey.wasPressedThisFrame) OpenEducationCareerPanel();
             else if (kb.jKey.wasPressedThisFrame) OpenJournalPanel();
+            else if (kb.pKey.wasPressedThisFrame) OpenSmartphonePanel("Home");
         }
 
         public void ShowMainMenu()
         {
             HideAllScreens();
             _mainMenuPanel.SetActive(true);
+            if (_mobileOverlay != null) _mobileOverlay.SetVisible(false);
             if (GameManager.Instance != null) GameManager.Instance.SetGameplayInputActive(false);
         }
 
@@ -108,6 +119,7 @@ namespace LifeEverySecond.Unity.UI
         {
             HideAllScreens();
             _charCreatePanel.SetActive(true);
+            if (_mobileOverlay != null) _mobileOverlay.SetVisible(false);
             if (GameManager.Instance != null) GameManager.Instance.SetGameplayInputActive(false);
         }
 
@@ -116,6 +128,7 @@ namespace LifeEverySecond.Unity.UI
             HideAllScreens();
             _prenatalPhaseIndex = 0;
             _prenatalPanel.SetActive(true);
+            if (_mobileOverlay != null) _mobileOverlay.SetVisible(false);
             RenderPrenatalPhase();
         }
 
@@ -123,7 +136,9 @@ namespace LifeEverySecond.Unity.UI
         {
             HideAllScreens();
             _hudPanel.SetActive(true);
+            RefreshGameplayHud();
             if (GameManager.Instance != null) GameManager.Instance.SetGameplayInputActive(true);
+            if (_mobileOverlay != null && Application.isMobilePlatform) _mobileOverlay.SetVisible(true);
         }
 
         public void TogglePauseMenu()
@@ -167,15 +182,183 @@ namespace LifeEverySecond.Unity.UI
             _deathPanel.SetActive(true);
             var sim = GameManager.Instance.Simulation;
             _deathSummaryText.text = string.Format(
-                "{0}\nLived to Age {1}\nCause: {2}\nFinal Net Worth: Rs. {3:0}\nCareer: {4}\nDecisions Recorded: {5}",
+                "{0}\nLived to Age {1}\nCause: {2}\nFinal Net Worth: Rs. {3:0}\nCareer: {4} | Degree: {5}\nLegacy Score: {6} | Milestones: {7}\nDecisions Recorded: {8}",
                 sim.Stats.FullName,
                 sim.LifeCycle.AgeYears,
                 cause,
                 sim.Economy.NetWorthINR,
                 sim.Career.CurrentCareer,
+                sim.Education.CompletedDegree,
+                sim.Stats.LegacyPoints,
+                sim.LifeCycle.AchievedMilestones.Count,
                 sim.DecisionHistory.Count
             );
         }
+
+        // ====================================================================
+        // SMARTPHONE INTERFACE ([P])
+        // ====================================================================
+
+        public void OpenSmartphonePanel(string tab)
+        {
+            var sim = GameManager.Instance.Simulation;
+            OpenModal("Navjeevan Smartphone — " + tab);
+
+            var navRow = CreateHorizontalRow(_modalBody, 38f);
+            CreateButton(navRow, "Contacts", new Color(0.22f, 0.44f, 0.72f), delegate { OpenSmartphonePanel("Contacts"); }, 34f);
+            CreateButton(navRow, "Messages", new Color(0.20f, 0.56f, 0.44f), delegate { OpenSmartphonePanel("Messages"); }, 34f);
+            CreateButton(navRow, "Calendar", new Color(0.46f, 0.36f, 0.72f), delegate { OpenSmartphonePanel("Calendar"); }, 34f);
+            CreateButton(navRow, "Finance", new Color(0.68f, 0.46f, 0.18f), delegate { OpenSmartphonePanel("Finance"); }, 34f);
+            CreateButton(navRow, "News", new Color(0.55f, 0.28f, 0.42f), delegate { OpenSmartphonePanel("News"); }, 34f);
+
+            if (tab == "Contacts")
+            {
+                var npcs = sim.NPCs.AllNPCs;
+                for (int i = 0; i < npcs.Count; i++)
+                {
+                    NPCProfile n = npcs[i];
+                    var rel = sim.Relationships.Get(n.Id);
+                    float bond = rel != null ? rel.OverallBond : 0f;
+                    AddModalButton(string.Format("{0} ({1}) — Bond {2:0} | {3}", n.FullName, n.RoleLabel, bond, n.CurrentActivity),
+                        new Color(0.22f, 0.34f, 0.52f), delegate { OpenDialogue(n.Id); });
+                }
+            }
+            else if (tab == "Messages")
+            {
+                if (sim.SmartphoneMessages.Count == 0) AddModalText("No messages yet.", 14, Color.gray);
+                for (int i = 0; i < Mathf.Min(20, sim.SmartphoneMessages.Count); i++)
+                {
+                    AddModalText(sim.SmartphoneMessages[i], 13, new Color(0.86f, 0.94f, 1f));
+                }
+            }
+            else if (tab == "Calendar")
+            {
+                AddModalText(string.Format("Date: {0} ({1})\nTime: {2}\nSeason: {3} | Weather: {4}",
+                    sim.Time.Current.FormatDate(),
+                    sim.Time.Current.GetDayOfWeek(sim.Config.DaysPerMonth, sim.Config.MonthsPerYear),
+                    sim.Time.Current.FormatClock(),
+                    sim.Time.Current.GetSeason(),
+                    sim.World.CurrentWeather), 15, new Color(1f, 0.88f, 0.52f));
+                AddModalText("Life Stage: " + LifeCycleSystem.GetStageDisplayName(sim.LifeCycle.CurrentStage), 14, Color.white);
+                AddModalText("Pending Scheduled Consequences: " + sim.Consequences.PendingConsequences.Count, 13, new Color(0.75f, 0.90f, 1f));
+            }
+            else if (tab == "Finance")
+            {
+                OpenFinanceBankingSection(delegate { OpenSmartphonePanel("Finance"); });
+            }
+            else
+            {
+                AddModalText("Recent Autonomous Neighbourhood Activity:", 14, new Color(1f, 0.84f, 0.45f));
+                for (int i = 0; i < Mathf.Min(10, sim.NPCs.AutonomousLog.Count); i++)
+                {
+                    AddModalText("• " + sim.NPCs.AutonomousLog[i], 13, new Color(0.86f, 0.90f, 0.96f));
+                }
+                AddModalText("Recent Decisions & Events:", 14, new Color(0.75f, 0.92f, 1f));
+                for (int i = 0; i < Mathf.Min(10, sim.Events.EventHistory.Count); i++)
+                {
+                    AddModalText("• " + sim.Events.EventHistory[i], 13, Color.white);
+                }
+            }
+        }
+
+        // ====================================================================
+        // LIFE STAGE ACTIVITIES & CHARACTER PROFILE
+        // ====================================================================
+
+        public void OpenLifeStagePanel()
+        {
+            var sim = GameManager.Instance.Simulation;
+            LifeStage st = sim.LifeCycle.CurrentStage;
+            OpenModal("Life Stage — " + LifeCycleSystem.GetStageDisplayName(st));
+
+            AddModalText(string.Format("{0} | Age: {1} yrs {2} mos | Legacy: {3}\nStats — INT:{4:0} CHA:{5:0} DIS:{6:0} CRE:{7:0} STR:{8:0} RES:{9:0} REP:{10:0}",
+                sim.Stats.FullName, sim.LifeCycle.AgeYears, sim.LifeCycle.AgeMonths, sim.Stats.LegacyPoints,
+                sim.Stats.Intelligence, sim.Stats.Charisma, sim.Stats.Discipline, sim.Stats.Creativity,
+                sim.Stats.Strength, sim.Stats.EmotionalResilience, sim.Stats.Reputation), 13, new Color(0.85f, 0.92f, 1f));
+
+            if (sim.LifeCycle.IsInfancy)
+            {
+                AddModalText(string.Format("Early Dev — Motor: {0:0}% | Speech: {1:0}% | Attachment: {2:0}%",
+                    sim.LifeCycle.MotorDevelopment, sim.LifeCycle.SpeechDevelopment, sim.LifeCycle.SocialAttachment), 14, new Color(1f, 0.86f, 0.45f));
+                AddStageActivityBtn("Feed Warm Milk & Care", StageActivityKind.BabyFeed, new Color(0.20f, 0.62f, 0.42f));
+                AddStageActivityBtn("Sleep in Cradle", StageActivityKind.BabyNap, new Color(0.22f, 0.46f, 0.74f));
+                AddStageActivityBtn("Soothe & Bond with Parents", StageActivityKind.BabySootheAndBond, new Color(0.62f, 0.34f, 0.56f));
+                AddStageActivityBtn("Tummy Time & Crawling", StageActivityKind.BabyTummyTimeMilestone, new Color(0.68f, 0.46f, 0.18f));
+                AddModalButton("Grow +6 Months", new Color(0.32f, 0.44f, 0.68f), delegate { ShowNotificationToast(sim.AdvanceEarlyStageMonths(6)); OpenLifeStagePanel(); });
+            }
+            else if (sim.LifeCycle.IsEarlyChildhood)
+            {
+                AddModalText(string.Format("Early Dev — Motor: {0:0}% | Speech: {1:0}% | Attachment: {2:0}%",
+                    sim.LifeCycle.MotorDevelopment, sim.LifeCycle.SpeechDevelopment, sim.LifeCycle.SocialAttachment), 14, new Color(1f, 0.86f, 0.45f));
+                AddStageActivityBtn("Walk & Explore Sharma Residence", StageActivityKind.ToddlerWalkAndExplore, new Color(0.20f, 0.62f, 0.42f));
+                AddStageActivityBtn("Learn Words & Rhymes", StageActivityKind.ToddlerLearnWords, new Color(0.22f, 0.48f, 0.78f));
+                AddStageActivityBtn("Play with Colourful Toys", StageActivityKind.ToddlerPlayWithToys, new Color(0.68f, 0.46f, 0.18f));
+                AddStageActivityBtn("Family Bedtime Storytime", StageActivityKind.ToddlerStorytime, new Color(0.55f, 0.34f, 0.72f));
+                AddModalButton("Grow +1 Year", new Color(0.32f, 0.44f, 0.68f), delegate { ShowNotificationToast(sim.AdvanceEarlyStageMonths(12)); OpenLifeStagePanel(); });
+            }
+            else
+            {
+                AddStageActivityBtn("Practice Hobby (" + sim.Stats.PrimaryHobby + ")", StageActivityKind.PracticeHobby, new Color(0.28f, 0.52f, 0.72f));
+                AddStageActivityBtn("Exercise & Jog in Gulmohar Park (+Fitness)", StageActivityKind.FitnessExercise, new Color(0.20f, 0.60f, 0.42f));
+                AddStageActivityBtn("Preventive Health Checkup", StageActivityKind.HealthCheckupScreening, new Color(0.72f, 0.28f, 0.30f));
+
+                if (sim.LifeCycle.AgeYears >= 13 && sim.LifeCycle.AgeYears <= 17)
+                {
+                    AddModalText("Choose Teenage Academic Stream: " + sim.Stats.ChosenStream, 14, new Color(1f, 0.86f, 0.45f));
+                    AddModalButton("Stream: Science & STEM", new Color(0.24f, 0.44f, 0.72f), delegate { sim.Stats.ChosenStream = AcademicStream.ScienceSTEM; sim.Education.SubjectInterest = "STEM"; OpenLifeStagePanel(); });
+                    AddModalButton("Stream: Biology & Medical", new Color(0.22f, 0.58f, 0.48f), delegate { sim.Stats.ChosenStream = AcademicStream.BiologyMedical; sim.Education.SubjectInterest = "Medicine"; OpenLifeStagePanel(); });
+                    AddModalButton("Stream: Commerce & Finance", new Color(0.64f, 0.44f, 0.20f), delegate { sim.Stats.ChosenStream = AcademicStream.CommerceFinance; sim.Education.SubjectInterest = "Finance"; OpenLifeStagePanel(); });
+                }
+
+                if (sim.LifeCycle.CanMarryOrParent && sim.Relationships.GetSpouse() != null)
+                {
+                    AddModalButton("Welcome a Child into the Family", new Color(0.78f, 0.34f, 0.54f), delegate
+                    {
+                        string msg;
+                        sim.TryHaveChild("Aarohi " + sim.Stats.FullName.Split(' ')[0], out msg);
+                        ShowNotificationToast(msg);
+                        OpenLifeStagePanel();
+                    });
+                }
+
+                if (sim.LifeCycle.AgeYears >= 46)
+                {
+                    AddStageActivityBtn("Mentor Family & Share Stories (+Legacy)", StageActivityKind.MentorFamilyOrGrandkids, new Color(0.48f, 0.36f, 0.68f));
+                    AddStageActivityBtn("Reflect on Life Legacy", StageActivityKind.ReflectOnLegacy, new Color(0.38f, 0.44f, 0.54f));
+                }
+
+                if (sim.LifeCycle.CanRetire && !sim.Career.IsRetired)
+                {
+                    AddModalButton("Retire & Collect Monthly Pension", new Color(0.68f, 0.44f, 0.18f), delegate
+                    {
+                        string msg;
+                        sim.Career.Retire(sim.LifeCycle.AgeYears, sim.Economy, out msg);
+                        ShowNotificationToast(msg);
+                        OpenLifeStagePanel();
+                    });
+                }
+            }
+
+            AddModalText("Milestones Unlocked: " + sim.LifeCycle.AchievedMilestones.Count, 13, new Color(0.75f, 0.90f, 1f));
+            for (int i = 0; i < Mathf.Min(8, sim.LifeCycle.AchievedMilestones.Count); i++)
+            {
+                AddModalText("★ " + sim.LifeCycle.AchievedMilestones[i], 12, Color.white);
+            }
+        }
+
+        private void AddStageActivityBtn(string label, StageActivityKind kind, Color color)
+        {
+            AddModalButton(label, color, delegate
+            {
+                string res = GameManager.Instance.Simulation.PerformStageActivity(kind);
+                ShowNotificationToast(res);
+                OpenLifeStagePanel();
+            });
+        }
+
+        // ====================================================================
+        // DIALOGUE, EVENTS & BUILDINGS
+        // ====================================================================
 
         public void OpenDialogue(string npcId)
         {
@@ -208,8 +391,7 @@ namespace LifeEverySecond.Unity.UI
 
         public void OpenBuildingContextMenu(BuildingPortal portal)
         {
-            var gm = GameManager.Instance;
-            var sim = gm.Simulation;
+            var sim = GameManager.Instance.Simulation;
             OpenModal(portal.buildingDisplayName);
 
             switch (portal.actionType)
@@ -219,12 +401,13 @@ namespace LifeEverySecond.Unity.UI
                     AddModalButton("Sleep 8 Hours", new Color(0.24f, 0.44f, 0.75f), delegate { ShowNotificationToast(sim.SleepForHours(8)); CloseModal(); });
                     AddModalButton("Eat Home Meal", new Color(0.24f, 0.62f, 0.36f), delegate
                     {
-                        sim.Needs.ApplyDeltas(hunger: 48f, thirst: 40f, energy: 10f, mental: 5f);
+                        sim.Needs.ApplyDeltas(hunger: 48f, thirst: 40f, energy: 10f, mental: 5f, stress: -5f);
                         sim.AdvanceSimMinutes(25);
                         ShowNotificationToast("Had a warm home meal!");
                         CloseModal();
                     });
                     AddModalButton("Take Shower (+Hygiene)", new Color(0.20f, 0.62f, 0.72f), delegate { ShowNotificationToast(sim.WashUpAtHome()); CloseModal(); });
+                    AddModalButton("Life Stage Activities", new Color(0.45f, 0.36f, 0.72f), OpenLifeStagePanel);
                     break;
 
                 case BuildingActionType.ShopKirana:
@@ -240,6 +423,18 @@ namespace LifeEverySecond.Unity.UI
                             OpenBuildingContextMenu(portal);
                         });
                     }
+                    AddModalButton("Buy Bicycle (Rs. " + ((int)sim.Economy.AdjustForInflation(2800f)) + ")", new Color(0.20f, 0.58f, 0.44f), delegate
+                    {
+                        string msg;
+                        sim.BuyVehicle(VehicleType.Bicycle, out msg);
+                        ShowNotificationToast(msg);
+                    });
+                    AddModalButton("Buy Scooter (Rs. " + ((int)sim.Economy.AdjustForInflation(38000f)) + ")", new Color(0.62f, 0.42f, 0.18f), delegate
+                    {
+                        string msg;
+                        sim.BuyVehicle(VehicleType.Scooter, out msg);
+                        ShowNotificationToast(msg);
+                    });
                     break;
 
                 case BuildingActionType.SchoolStudy:
@@ -259,15 +454,32 @@ namespace LifeEverySecond.Unity.UI
                     OpenEducationCareerPanel();
                     break;
 
-                default:
-                    AddModalText("Relax in Gulmohar Park or explore nearby neighbours.", 16, Color.white);
-                    AddModalButton("Rest on Park Bench (+Energy/+Mood)", new Color(0.20f, 0.58f, 0.34f), delegate
+                case BuildingActionType.VisitResidential:
+                    AddModalText("Housing Tier: " + sim.Economy.CurrentHousing, 15, new Color(1f, 0.88f, 0.52f));
+                    AddModalButton("Rent Flat at Ashoka Apartments", new Color(0.24f, 0.46f, 0.72f), delegate
                     {
-                        sim.Needs.ApplyDeltas(energy: 14f, mental: 14f);
+                        string msg;
+                        sim.Economy.SetHousingTier(HousingTier.AshokaApartmentRent, sim.LifeCycle.AgeYears, sim.Config, out msg);
+                        ShowNotificationToast(msg);
+                    });
+                    AddModalButton("Purchase Surya Villa", new Color(0.20f, 0.60f, 0.40f), delegate
+                    {
+                        string msg;
+                        sim.Economy.SetHousingTier(HousingTier.SuryaVillaOwned, sim.LifeCycle.AgeYears, sim.Config, out msg);
+                        ShowNotificationToast(msg);
+                    });
+                    break;
+
+                default:
+                    AddModalText("Relax in Gulmohar Park or jog for Fitness.", 16, Color.white);
+                    AddModalButton("Rest on Park Bench (+Energy/+Mood/-Stress)", new Color(0.20f, 0.58f, 0.34f), delegate
+                    {
+                        sim.Needs.ApplyDeltas(energy: 14f, mental: 14f, stress: -10f);
                         sim.AdvanceSimMinutes(30);
                         ShowNotificationToast("Feeling refreshed!");
                         CloseModal();
                     });
+                    AddStageActivityBtn("Jogging Track Workout (+Fitness)", StageActivityKind.FitnessExercise, new Color(0.24f, 0.48f, 0.76f));
                     break;
             }
         }
@@ -279,26 +491,27 @@ namespace LifeEverySecond.Unity.UI
             var rel = sim.Relationships.Get(npc.Id);
             var mems = sim.NpcMemories.RecallMemories(npc.Id, 3);
 
-            AddModalText(string.Format("Age: {0} | Mood: {1} | Activity: {2}", npc.AgeYears, npc.Emotion, npc.CurrentActivity), 14, new Color(0.75f, 0.90f, 1f));
+            AddModalText(string.Format("Age: {0} | Mood: {1} | Activity: {2} | Stress: {3:0}%",
+                npc.AgeYears, npc.Emotion, npc.CurrentActivity, npc.Stress), 14, new Color(0.75f, 0.90f, 1f));
             AddModalText("Goal: " + npc.Personality.PersonalGoal, 13, new Color(0.8f, 0.8f, 0.85f));
 
             if (rel != null)
             {
-                AddModalText(string.Format("Relationship [{0}] — Trust: {1:0} | Affection: {2:0} | Respect: {3:0} | Familiarity: {4:0}",
-                    rel.Type, rel.Trust, rel.Affection, rel.Respect, rel.Familiarity), 14, new Color(1f, 0.85f, 0.45f));
+                AddModalText(string.Format("Relationship [{0}] — Trust: {1:0} | Affection: {2:0} | Respect: {3:0} | Conflict: {4:0}",
+                    rel.Type, rel.Trust, rel.Affection, rel.Respect, rel.ConflictLevel), 14, new Color(1f, 0.85f, 0.45f));
             }
 
             if (lastOutcome != null)
             {
-                AddModalText(string.Format("{0}: \"{1}\"", npc.FullName, lastOutcome.NpcReply), 16, new Color(0.60f, 1f, 0.72f));
+                AddModalText(string.Format("{0}: \"{1}\" [{2}]", npc.FullName, lastOutcome.NpcReply, lastOutcome.DialogueSource), 16, new Color(0.60f, 1f, 0.72f));
             }
             else if (mems.Count > 0)
             {
-                AddModalText("Latest Memory: " + mems[0].Summary, 14, new Color(0.88f, 0.82f, 1f));
+                AddModalText(string.Format("Latest Memory [{0}]: {1}", mems[0].Tier, mems[0].Summary), 14, new Color(0.88f, 0.82f, 1f));
             }
 
             AddDialogueActionButton(npc, "Friendly Chat", PlayerInteractionAction.FriendlyChat, new Color(0.20f, 0.48f, 0.78f));
-            AddDialogueActionButton(npc, "Help Out (+Trust & Memory)", PlayerInteractionAction.HelpTask, new Color(0.20f, 0.62f, 0.40f));
+            AddDialogueActionButton(npc, "Help Out (+Trust & Long-Term Memory)", PlayerInteractionAction.HelpTask, new Color(0.20f, 0.62f, 0.40f));
             AddDialogueActionButton(npc, "Share a Joke", PlayerInteractionAction.ShareJoke, new Color(0.28f, 0.56f, 0.68f));
             if (sim.Inventory.GetQuantity("mithai_box") > 0)
             {
@@ -306,23 +519,40 @@ namespace LifeEverySecond.Unity.UI
                 {
                     if (sim.Inventory.ConsumeItem("mithai_box", 1))
                     {
-                        var outc = sim.NPCs.InteractWithPlayer(npc.Id, PlayerInteractionAction.GiveGift, sim.LifeCycle.AgeYears, sim.Needs, sim.Time.TotalSimMinutes, sim.Time.Current.FormatDate());
+                        var outc = sim.NPCs.InteractWithPlayer(npc.Id, PlayerInteractionAction.GiveGift, sim.LifeCycle.AgeYears, sim.Needs, sim.Time.TotalSimMinutes, sim.Time.Current.FormatDate(), sim.Stats.FullName, sim.Stats.Charisma, sim.World.CurrentWeather.ToString());
                         RenderDialogueContent(npc, outc);
                     }
                 });
             }
             AddDialogueActionButton(npc, "Ask About Shared Memories", PlayerInteractionAction.AskAboutMemories, new Color(0.45f, 0.36f, 0.72f));
+            if (rel != null && (rel.ConflictLevel > 10f || rel.Type == RelationshipType.Rival))
+            {
+                AddDialogueActionButton(npc, "Apologize & Reconcile", PlayerInteractionAction.Reconcile, new Color(0.24f, 0.62f, 0.56f));
+            }
             AddDialogueActionButton(npc, "Insult (-Trust & Negative Memory)", PlayerInteractionAction.Insult, new Color(0.72f, 0.20f, 0.25f));
 
             if (sim.LifeCycle.CanRomanceAdult && npc.AgeYears >= 18 && !npc.IsFamily)
             {
-                AddModalButton("Express Romantic Interest (18+)", new Color(0.80f, 0.25f, 0.52f), delegate
+                if (rel != null && rel.Type == RelationshipType.RomanticPartner && sim.LifeCycle.CanMarryOrParent)
                 {
-                    string msg;
-                    sim.Relationships.TryDevelopAdultRomance(npc.Id, sim.LifeCycle.AgeYears, npc.AgeYears, out msg);
-                    ShowNotificationToast(msg);
-                    RenderDialogueContent(npc, null);
-                });
+                    AddModalButton("Propose Marriage", new Color(0.84f, 0.28f, 0.54f), delegate
+                    {
+                        string msg;
+                        sim.TryGetMarriedTo(npc.Id, out msg);
+                        ShowNotificationToast(msg);
+                        RenderDialogueContent(npc, null);
+                    });
+                }
+                else
+                {
+                    AddModalButton("Express Romantic Interest (18+)", new Color(0.80f, 0.25f, 0.52f), delegate
+                    {
+                        string msg;
+                        sim.Relationships.TryDevelopAdultRomance(npc.Id, sim.LifeCycle.AgeYears, npc.AgeYears, out msg);
+                        ShowNotificationToast(msg);
+                        RenderDialogueContent(npc, null);
+                    });
+                }
             }
         }
 
@@ -331,29 +561,42 @@ namespace LifeEverySecond.Unity.UI
             AddModalButton(label, color, delegate
             {
                 var sim = GameManager.Instance.Simulation;
-                var outcome = sim.NPCs.InteractWithPlayer(npc.Id, action, sim.LifeCycle.AgeYears, sim.Needs, sim.Time.TotalSimMinutes, sim.Time.Current.FormatDate());
+                var outcome = sim.NPCs.InteractWithPlayer(npc.Id, action, sim.LifeCycle.AgeYears, sim.Needs, sim.Time.TotalSimMinutes, sim.Time.Current.FormatDate(), sim.Stats.FullName, sim.Stats.Charisma, sim.World.CurrentWeather.ToString());
                 sim.AdvanceSimMinutes(15);
                 RenderDialogueContent(npc, outcome);
             });
+        }
+
+        // ====================================================================
+        // INVENTORY, BANKING, RELATIONSHIPS, MAP, CAREER, JOURNAL, SAVES
+        // ====================================================================
+
+        private void OpenFinanceBankingSection(Action onRefresh)
+        {
+            var sim = GameManager.Instance.Simulation;
+            AddModalText(string.Format("Cash: Rs. {0:0} | Bank: Rs. {1:0} | Debt: Rs. {2:0}\nHousing: {3} | Rent: Rs. {4:0}/mo | Pension: Rs. {5:0}/mo\nNet Worth: Rs. {6:0}",
+                sim.Economy.CashINR, sim.Economy.BankSavingsINR, sim.Economy.DebtINR,
+                sim.Economy.CurrentHousing, sim.Economy.MonthlyRentINR, sim.Economy.MonthlyPensionINR,
+                sim.Economy.NetWorthINR), 14, new Color(0.60f, 1f, 0.72f));
+
+            if (sim.Economy.CashINR >= 100f)
+                AddModalButton("Deposit Rs. 100 to Bank", new Color(0.20f, 0.55f, 0.45f), delegate { sim.Economy.DepositToBank(100f); if (onRefresh != null) onRefresh(); });
+            if (sim.Economy.BankSavingsINR >= 100f)
+                AddModalButton("Withdraw Rs. 100 from Bank", new Color(0.24f, 0.48f, 0.68f), delegate { sim.Economy.WithdrawFromBank(100f); if (onRefresh != null) onRefresh(); });
+
+            if (sim.LifeCycle.AgeYears >= 18)
+            {
+                AddModalButton("Take Rs. 2,000 Emergency Loan", new Color(0.62f, 0.36f, 0.18f), delegate { sim.Economy.TakeLoan(2000f, "Personal loan"); if (onRefresh != null) onRefresh(); });
+                if (sim.Economy.DebtINR > 0f && sim.Economy.CashINR >= 500f)
+                    AddModalButton("Repay Rs. 500 Debt", new Color(0.22f, 0.58f, 0.50f), delegate { sim.Economy.RepayDebt(500f); if (onRefresh != null) onRefresh(); });
+            }
         }
 
         public void OpenInventoryPanel()
         {
             var sim = GameManager.Instance.Simulation;
             OpenModal("Backpack & Finances (Rs. " + ((int)sim.Economy.CashINR) + ")");
-            AddModalText(string.Format("Cash: Rs. {0:0} | Bank: Rs. {1:0} | Debt: Rs. {2:0}", sim.Economy.CashINR, sim.Economy.BankSavingsINR, sim.Economy.DebtINR), 15, new Color(0.6f, 1f, 0.7f));
-            if (sim.Economy.CashINR >= 100f)
-            {
-                AddModalButton("Deposit Rs. 100 to Bank", new Color(0.2f, 0.55f, 0.45f), delegate { sim.Economy.DepositToBank(100f); OpenInventoryPanel(); });
-            }
-            if (sim.LifeCycle.AgeYears >= 18)
-            {
-                AddModalButton("Take Rs. 2,000 Emergency Loan", new Color(0.62f, 0.36f, 0.18f), delegate { sim.Economy.TakeLoan(2000f, "Personal loan"); OpenInventoryPanel(); });
-                if (sim.Economy.DebtINR > 0f && sim.Economy.CashINR >= 500f)
-                {
-                    AddModalButton("Repay Rs. 500 Debt", new Color(0.22f, 0.58f, 0.50f), delegate { sim.Economy.RepayDebt(500f); OpenInventoryPanel(); });
-                }
-            }
+            OpenFinanceBankingSection(OpenInventoryPanel);
 
             if (sim.Inventory.Slots.Count == 0)
             {
@@ -388,26 +631,37 @@ namespace LifeEverySecond.Unity.UI
                 string name = npc != null ? npc.FullName : r.TargetNpcId;
                 var mems = sim.NpcMemories.RecallMemories(r.TargetNpcId, 1);
                 string memNote = mems.Count > 0 ? " | Memory: " + mems[0].Summary : "";
-                string timelineNote = r.Timeline.Count > 0 ? " | Timeline: " + r.Timeline[0] : "";
-                AddModalText(string.Format("{0} [{1}] — Bond {2:0} (Trust {3:0}, Affection {4:0}, Respect {5:0}){6}{7}",
-                    name, r.Type, r.OverallBond, r.Trust, r.Affection, r.Respect, memNote, timelineNote), 13, Color.white);
+                AddModalButton(string.Format("{0} [{1}] — Bond {2:0} (T:{3:0} A:{4:0} R:{5:0}){6}",
+                    name, r.Type, r.OverallBond, r.Trust, r.Affection, r.Respect, memNote),
+                    new Color(0.26f, 0.30f, 0.46f), delegate { OpenDialogue(r.TargetNpcId); });
             }
         }
 
         public void OpenMapPanel()
         {
             var sim = GameManager.Instance.Simulation;
-            OpenModal("Navjeevan City Map (Click to Fast-Walk/Focus)");
+            OpenModal("Navjeevan City Map (Click to Travel)");
+            if (sim.World.EquippedVehicle != VehicleType.None)
+            {
+                AddModalButton("Toggle Vehicle: " + sim.World.EquippedVehicle + (sim.World.IsVehicleActive ? " (ON)" : " (OFF)"),
+                    new Color(0.22f, 0.56f, 0.42f), delegate
+                    {
+                        sim.World.ToggleVehicleActive();
+                        OpenMapPanel();
+                    });
+            }
+
             var locs = sim.World.GetAllLocations();
             for (int i = 0; i < locs.Count; i++)
             {
                 WorldLocationInfo loc = locs[i];
-                AddModalButton(string.Format("{0} [{1}]", loc.DisplayName, loc.Category), new Color(0.22f, 0.40f, 0.62f), delegate
-                {
-                    GameManager.Instance.TeleportPlayer(new Vector3(loc.EntrancePosition.X, 0.1f, loc.EntrancePosition.Z));
-                    CloseModal();
-                    ShowNotificationToast("Arrived at " + loc.DisplayName);
-                });
+                AddModalButton(string.Format("{0} [{1}]{2}", loc.DisplayName, loc.Category, loc.IsEnterable ? " • Enterable" : ""),
+                    new Color(0.22f, 0.40f, 0.62f), delegate
+                    {
+                        GameManager.Instance.TeleportPlayer(new Vector3(loc.EntrancePosition.X, 0.1f, loc.EntrancePosition.Z));
+                        CloseModal();
+                        ShowNotificationToast("Arrived at " + loc.DisplayName);
+                    });
             }
         }
 
@@ -415,60 +669,71 @@ namespace LifeEverySecond.Unity.UI
         {
             var sim = GameManager.Instance.Simulation;
             OpenModal("Education & Career");
-            AddModalText(string.Format("Age: {0} | School Grade: {1} | Exam Avg: {2:0}% | Career: {3} (Lvl {4})",
-                sim.LifeCycle.AgeYears, sim.Education.SchoolGradeLevel, sim.Education.ExamAverage, sim.Career.CurrentCareer, sim.Career.CareerLevel), 14, Color.white);
-            AddModalText(string.Format("Skills — Math: {0:0} | Sci: {1:0} | Comm: {2:0} | Code: {3:0} | Fin: {4:0} | Med: {5:0}",
+            AddModalText(string.Format("Age: {0} | Grade: {1} | Exam Avg: {2:0}% | Career: {3} (Lvl {4}) | Productivity: {5:0}%",
+                sim.LifeCycle.AgeYears, sim.Education.SchoolGradeLevel, sim.Education.ExamAverage,
+                sim.Career.CurrentCareer, sim.Career.CareerLevel, sim.Needs.GetProductivityMultiplier() * 100f), 14, Color.white);
+            AddModalText(string.Format("Skills — Math:{0:0} | Sci:{1:0} | Comm:{2:0} | Code:{3:0} | Fin:{4:0} | Med:{5:0}",
                 sim.Education.GetSkill("Mathematics"), sim.Education.GetSkill("Science"),
                 sim.Education.GetSkill("Communication"), sim.Education.GetSkill("Coding"),
                 sim.Education.GetSkill("Finance"), sim.Education.GetSkill("Medicine")), 12, new Color(0.75f, 0.90f, 1f));
 
             if (sim.LifeCycle.CanAttendCollege && sim.Education.GraduatedHighSchool && !sim.Education.IsEnrolledCollege && sim.Education.CompletedDegree == CollegeDegree.None)
             {
+                float scholarship = sim.Consequences.GetScholarshipBonus01(sim.DecisionHistory);
+                AddModalText(string.Format("Scholarship Discount Earned: {0:0}%", scholarship * 100f), 13, new Color(0.6f, 1f, 0.72f));
                 CollegeDegree[] degrees = new CollegeDegree[] { CollegeDegree.BTech, CollegeDegree.MBBS, CollegeDegree.BCom, CollegeDegree.BA, CollegeDegree.BEd };
                 for (int i = 0; i < degrees.Length; i++)
                 {
                     CollegeDegree deg = degrees[i];
                     AddModalButton("Enroll College: " + deg, new Color(0.32f, 0.44f, 0.72f), delegate
                     {
-                        sim.Education.EnrollCollege(deg);
-                        ShowNotificationToast("Enrolled in " + deg + "!");
+                        string msg;
+                        sim.Education.EnrollCollegeWithTuition(deg, sim.Economy, sim.Config, scholarship, out msg);
+                        ShowNotificationToast(msg);
                         OpenEducationCareerPanel();
                     });
                 }
             }
 
-            if (sim.LifeCycle.CanAttendSchool)
+            if (sim.LifeCycle.CanAttendSchool || sim.Education.IsEnrolledCollege)
             {
-                AddModalButton("Attend School Class", new Color(0.20f, 0.52f, 0.78f), delegate
+                AddModalButton("Attend Class", new Color(0.20f, 0.52f, 0.78f), delegate
                 {
-                    ShowNotificationToast(sim.Education.AttendClass(sim.Stats.Intelligence));
+                    ShowNotificationToast(sim.Education.AttendClass(sim.Stats.Intelligence, sim.Needs.GetProductivityMultiplier()));
                     sim.AdvanceSimMinutes(90);
                     OpenEducationCareerPanel();
                 });
-                AddModalButton("Complete Homework", new Color(0.26f, 0.60f, 0.44f), delegate
+                AddModalButton("Complete Homework / Study", new Color(0.26f, 0.60f, 0.44f), delegate
                 {
-                    ShowNotificationToast(sim.Education.DoHomework(sim.Stats.Discipline));
+                    ShowNotificationToast(sim.Education.DoHomework(sim.Stats.Discipline, sim.Needs.GetProductivityMultiplier()));
                     sim.AdvanceSimMinutes(45);
                     OpenEducationCareerPanel();
                 });
-                AddModalButton("Take School Exam", new Color(0.68f, 0.46f, 0.18f), delegate
+                AddModalButton("Take Exam", new Color(0.68f, 0.46f, 0.18f), delegate
                 {
-                    float score = sim.Education.TakeExam(sim.Stats.Intelligence, sim.Rng);
+                    float score = sim.Education.TakeExam(sim.Stats.Intelligence, sim.Rng, sim.Needs.GetProductivityMultiplier());
                     sim.AdvanceSimMinutes(60);
                     ShowNotificationToast(string.Format("Exam Score: {0:0}%!", score));
                     OpenEducationCareerPanel();
                 });
             }
 
-            if (sim.LifeCycle.CanWorkJob)
+            if (sim.LifeCycle.CanWorkJob && !sim.Career.IsRetired)
             {
                 if (sim.Career.CurrentCareer != CareerPath.None)
                 {
                     AddModalButton("Work Full Shift (+Salary)", new Color(0.18f, 0.65f, 0.42f), delegate
                     {
-                        float pay = sim.Career.WorkShift(sim.Economy, sim.Education);
+                        float pay = sim.Career.WorkShift(sim.Economy, sim.Education, sim.Needs, sim.Health);
                         sim.AdvanceSimMinutes(480);
                         ShowNotificationToast(string.Format("Earned Rs. {0:0}!", pay));
+                        OpenEducationCareerPanel();
+                    });
+                    AddModalButton("Resign Current Job", new Color(0.62f, 0.28f, 0.28f), delegate
+                    {
+                        string msg;
+                        sim.Career.QuitJob(out msg);
+                        ShowNotificationToast(msg);
                         OpenEducationCareerPanel();
                     });
                 }
@@ -482,10 +747,11 @@ namespace LifeEverySecond.Unity.UI
                 for (int i = 0; i < paths.Length; i++)
                 {
                     CareerPath path = paths[i];
-                    AddModalButton("Apply: " + path, new Color(0.32f, 0.36f, 0.52f), delegate
+                    AddModalButton("Interview & Apply: " + path, new Color(0.32f, 0.36f, 0.52f), delegate
                     {
                         string msg;
-                        sim.Career.TakeJob(path, sim.LifeCycle.AgeYears, sim.Education, sim.Stats.Reputation, sim.Economy, out msg);
+                        float mod = sim.Consequences.GetInterviewModifier(path, sim.DecisionHistory, sim.Stats.Reputation);
+                        sim.Career.InterviewAndApply(path, sim.LifeCycle.AgeYears, sim.Education, sim.Stats, sim.Economy, mod, sim.Rng, out msg);
                         ShowNotificationToast(msg);
                         OpenEducationCareerPanel();
                     });
@@ -496,8 +762,12 @@ namespace LifeEverySecond.Unity.UI
         public void OpenJournalPanel()
         {
             var sim = GameManager.Instance.Simulation;
-            OpenModal("Life Journal & Event History");
-            for (int i = 0; i < Mathf.Min(18, sim.Journal.Count); i++)
+            OpenModal("Life Journal & Decision History");
+            if (sim.DecisionHistory.Count > 0)
+            {
+                AddModalText("Decision Tags: " + string.Join(", ", sim.DecisionHistory.ToArray()), 13, new Color(1f, 0.86f, 0.48f));
+            }
+            for (int i = 0; i < Mathf.Min(20, sim.Journal.Count); i++)
             {
                 AddModalText(sim.Journal[i], 13, new Color(0.88f, 0.90f, 0.95f));
             }
@@ -505,7 +775,7 @@ namespace LifeEverySecond.Unity.UI
 
         public void OpenSaveLoadPanel(bool fromMainMenu)
         {
-            OpenModal("Save & Load Slots");
+            OpenModal("Save & Load Slots (v2 Checksummed)");
             if (!fromMainMenu && GameManager.Instance.Simulation != null)
             {
                 string[] manualSlots = new string[] { "slot_1", "slot_2", "slot_3" };
@@ -531,8 +801,9 @@ namespace LifeEverySecond.Unity.UI
                 for (int i = 0; i < existing.Count; i++)
                 {
                     SaveSlotMetadata meta = existing[i];
-                    AddModalButton(string.Format("Load {0}: {1} (Age {2}, Rs.{3:0}, {4})",
-                        meta.SlotId, meta.PlayerName, meta.AgeYears, meta.CashINR, meta.SavedDateText),
+                    string tag = meta.UsedBackupRecovery ? " [Backup Recovered]" : "";
+                    AddModalButton(string.Format("Load {0}: {1} (Age {2}, Rs.{3:0}, {4}){5}",
+                        meta.SlotId, meta.PlayerName, meta.AgeYears, meta.CashINR, meta.SavedDateText, tag),
                         new Color(0.24f, 0.44f, 0.72f), delegate
                         {
                             string err;
@@ -542,6 +813,56 @@ namespace LifeEverySecond.Unity.UI
             }
         }
 
+        public void OpenSettingsPanel()
+        {
+            OpenModal("Settings, Quality & Controls");
+            AddModalText("PC Controls: WASD Move | Right-Click Drag or [Tab] Orbit | Shift Sprint | Space Jump | E Interact | V Vehicle | I/R/M/C/J/P Panels | Esc Pause", 13, new Color(0.8f, 0.9f, 1f));
+
+            var cam = GameManager.Instance != null ? GameManager.Instance.cameraController : null;
+            if (cam != null)
+            {
+                AddModalText(string.Format("Camera Sensitivity: {0:0.00}", cam.mouseSensitivity), 14, Color.white);
+                var sensRow = CreateHorizontalRow(_modalBody, 38f);
+                CreateButton(sensRow, "- Sensitivity", new Color(0.24f, 0.38f, 0.56f), delegate
+                {
+                    cam.mouseSensitivity = Mathf.Max(0.06f, cam.mouseSensitivity - 0.04f);
+                    OpenSettingsPanel();
+                }, 34f);
+                CreateButton(sensRow, "+ Sensitivity", new Color(0.24f, 0.48f, 0.68f), delegate
+                {
+                    cam.mouseSensitivity = Mathf.Min(0.60f, cam.mouseSensitivity + 0.04f);
+                    OpenSettingsPanel();
+                }, 34f);
+            }
+
+            AddModalText("Graphics Quality Presets (URP):", 14, new Color(1f, 0.86f, 0.48f));
+            var qRow = CreateHorizontalRow(_modalBody, 38f);
+            string[] qNames = QualitySettings.names;
+            for (int i = 0; i < qNames.Length; i++)
+            {
+                int idx = i;
+                CreateButton(qRow, qNames[i], i == QualitySettings.GetQualityLevel() ? new Color(0.18f, 0.62f, 0.40f) : new Color(0.28f, 0.34f, 0.46f), delegate
+                {
+                    GameManager.Instance.SetQualityLevel(idx);
+                    OpenSettingsPanel();
+                }, 34f);
+            }
+
+            if (_mobileOverlay != null)
+            {
+                AddModalButton("Mobile Touch Overlay: " + (_mobileOverlay.IsVisible ? "ON (Hide)" : "OFF (Show)"),
+                    new Color(0.32f, 0.42f, 0.62f), delegate
+                    {
+                        _mobileOverlay.SetVisible(!_mobileOverlay.IsVisible);
+                        OpenSettingsPanel();
+                    });
+            }
+        }
+
+        // ====================================================================
+        // PRENATAL FLOW (ENTERS INFANCY NATURALLY — NEVER SILENTLY SKIPS)
+        // ====================================================================
+
         private void RenderPrenatalPhase()
         {
             ClearChildren(_prenatalChoicesContainer);
@@ -550,22 +871,34 @@ namespace LifeEverySecond.Unity.UI
 
             if (_prenatalPhaseIndex >= phases.Count)
             {
-                _prenatalTitle.text = "Welcome to Navjeevan City!";
-                _prenatalDesc.text = "Your early childhood foundation is set. Ready to step out into the 3D neighbourhood at Age 10 (or play from Infancy)?";
-                CreateButton(_prenatalChoicesContainer, "Begin Childhood Exploration (Age 10)", new Color(0.18f, 0.62f, 0.42f), delegate
+                _prenatalTitle.text = "Birth Complete — Welcome to Navjeevan City!";
+                _prenatalDesc.text = string.Format(
+                    "Maternal Health: {0:0}% | Baby Health: {1:0}%\nYour journey begins in Infancy (Age 0). You can grow through every childhood stage naturally.",
+                    gm.Simulation.LifeCycle.MaternalHealth,
+                    gm.Simulation.Health.PhysicalHealth);
+
+                CreateButton(_prenatalChoicesContainer, "Begin Infancy (Age 0 — Full Childhood)", new Color(0.18f, 0.62f, 0.42f), delegate
+                {
+                    gm.Simulation.LifeCycle.BeginInfancyAfterBirth();
+                    ShowGameplayHUD();
+                    OpenLifeStagePanel();
+                }, 46f);
+
+                CreateButton(_prenatalChoicesContainer, "Quick-Start at School Age (Age 10)", new Color(0.26f, 0.44f, 0.68f), delegate
                 {
                     gm.Simulation.LifeCycle.CompletePrenatalToSchoolAge(10);
                     gm.Simulation.Education.EnsureEnrolledForAge(10);
                     gm.Simulation.Economy.EarnMoney(250f, "Starting pocket money");
                     ShowGameplayHUD();
-                }, 46f);
+                }, 42f);
                 return;
             }
 
             PrenatalPhaseInfo phase = phases[_prenatalPhaseIndex];
             gm.Simulation.LifeCycle.AdvancePrenatalStage(phase.Stage);
             _prenatalTitle.text = phase.Title;
-            _prenatalDesc.text = phase.Description;
+            _prenatalDesc.text = string.Format("{0}\n\n[Maternal Health: {1:0}% | Stress: {2:0}%]",
+                phase.Description, gm.Simulation.LifeCycle.MaternalHealth, gm.Simulation.LifeCycle.MaternalStress);
 
             for (int i = 0; i < phase.Choices.Count; i++)
             {
@@ -588,25 +921,50 @@ namespace LifeEverySecond.Unity.UI
                 LifeCycleSystem.GetStageDisplayName(sim.LifeCycle.CurrentStage),
                 sim.Economy.CashINR);
 
-            _hudClock.text = string.Format("{0}  {1}  ({2})  [{3}]",
+            _hudClock.text = string.Format("{0}  {1}  ({2} • {3})  [{4}]",
                 sim.Time.Current.FormatDate(),
                 sim.Time.Current.FormatClock(),
                 sim.Time.Current.GetSeason(),
+                sim.World.CurrentWeather,
                 sim.Time.Speed);
 
             _hudZone.text = "Zone: " + sim.World.GetLocation(sim.World.PlayerCurrentZone).DisplayName;
 
-            _hudNeedsText.text = string.Format(
-                "Health:  {0:0}%  {1}\nHunger:  {2:0}%\nThirst:  {3:0}%\nEnergy:  {4:0}%\nSleep:   {5:0}%\nHygiene: {6:0}%\nMood:    {7:0}%\nSocial:  {8:0}%",
+            float[] values = new float[]
+            {
                 sim.Health.PhysicalHealth,
-                sim.Health.CurrentIllness != IllnessType.None ? "(" + sim.Health.CurrentIllness + ")" : "",
                 sim.Needs.Hunger,
                 sim.Needs.Thirst,
                 sim.Needs.Energy,
                 sim.Needs.Sleep,
                 sim.Needs.Hygiene,
                 sim.Needs.MentalWellbeing,
-                sim.Needs.SocialConnection
+                sim.Needs.SocialConnection,
+                100f - sim.Needs.Stress,
+                sim.Needs.Fitness
+            };
+
+            if (_needBars != null)
+            {
+                for (int i = 0; i < _needBars.Length && i < values.Length; i++)
+                {
+                    if (_needBars[i] != null)
+                    {
+                        float f = Mathf.Clamp01(values[i] / 100f);
+                        var rt = _needBars[i].rectTransform;
+                        rt.anchorMax = new Vector2(f, 1f);
+                        _needBars[i].color = f < 0.25f ? new Color(0.88f, 0.24f, 0.24f)
+                                           : (f < 0.50f ? new Color(0.92f, 0.68f, 0.20f)
+                                           : new Color(0.24f, 0.78f, 0.48f));
+                    }
+                }
+            }
+
+            _hudNeedsText.text = string.Format(
+                "HP:{0:0}%  Food:{1:0}%  Water:{2:0}%  Energy:{3:0}%  Sleep:{4:0}%\nHygiene:{5:0}%  Mood:{6:0}%  Social:{7:0}%  Stress:{8:0}%  Fit:{9:0}%{10}",
+                sim.Health.PhysicalHealth, sim.Needs.Hunger, sim.Needs.Thirst, sim.Needs.Energy, sim.Needs.Sleep,
+                sim.Needs.Hygiene, sim.Needs.MentalWellbeing, sim.Needs.SocialConnection, sim.Needs.Stress, sim.Needs.Fitness,
+                sim.Health.CurrentIllness != IllnessType.None ? "  [" + sim.Health.CurrentIllness + "]" : ""
             );
         }
 
@@ -684,12 +1042,15 @@ namespace LifeEverySecond.Unity.UI
             BuildModalPanel();
             BuildDeathPanel();
             BuildToastBanner();
+
+            _mobileOverlay = gameObject.AddComponent<MobileControlsOverlay>();
+            _mobileOverlay.Build(_canvas.transform, _font);
         }
 
         private void BuildMainMenuPanel()
         {
             _mainMenuPanel = CreatePanel(_canvas.transform, "MainMenuPanel", new Color(0.04f, 0.06f, 0.10f, 0.94f), Vector2.zero, Vector2.one);
-            var box = CreateVerticalBox(_mainMenuPanel.transform, 420f);
+            var box = CreateVerticalBox(_mainMenuPanel.transform, 440f);
             CreateText(box, "LIFE: EVERY SECOND", 32, new Color(1f, 0.78f, 0.35f), TextAnchor.MiddleCenter);
             CreateText(box, "Navjeevan City Open-World Life Simulation", 15, new Color(0.75f, 0.82f, 0.92f), TextAnchor.MiddleCenter);
             CreateButton(box, "New Life", new Color(0.18f, 0.55f, 0.38f), ShowCharacterCreation, 48f);
@@ -704,28 +1065,7 @@ namespace LifeEverySecond.Unity.UI
                 }
             }, 46f);
             CreateButton(box, "Load Save Slots", new Color(0.28f, 0.32f, 0.44f), delegate { OpenSaveLoadPanel(true); }, 44f);
-            CreateButton(box, "Settings", new Color(0.24f, 0.28f, 0.36f), OpenSettingsPanel, 40f);
-        }
-
-        public void OpenSettingsPanel()
-        {
-            OpenModal("Settings & Controls");
-            AddModalText("Controls: WASD Move | Right-Click Drag or [Tab] Orbit Camera | Shift Sprint | Space Jump | E Interact | Esc Pause", 13, new Color(0.8f, 0.9f, 1f));
-            var cam = GameManager.Instance != null ? GameManager.Instance.cameraController : null;
-            if (cam != null)
-            {
-                AddModalText(string.Format("Current Mouse Sensitivity: {0:0.00}", cam.mouseSensitivity), 14, Color.white);
-                AddModalButton("Decrease Camera Sensitivity", new Color(0.24f, 0.38f, 0.56f), delegate
-                {
-                    cam.mouseSensitivity = Mathf.Max(0.06f, cam.mouseSensitivity - 0.04f);
-                    OpenSettingsPanel();
-                });
-                AddModalButton("Increase Camera Sensitivity", new Color(0.24f, 0.48f, 0.68f), delegate
-                {
-                    cam.mouseSensitivity = Mathf.Min(0.60f, cam.mouseSensitivity + 0.04f);
-                    OpenSettingsPanel();
-                });
-            }
+            CreateButton(box, "Settings & Quality", new Color(0.24f, 0.28f, 0.36f), OpenSettingsPanel, 40f);
         }
 
         private void BuildCharCreatePanel()
@@ -743,13 +1083,13 @@ namespace LifeEverySecond.Unity.UI
             }, 42f);
             _genderBtnText = gBtn.GetComponentInChildren<Text>();
 
-            var mBtn = CreateButton(box, "Start Mode: Age 10 MVP Neighbourhood", new Color(0.24f, 0.46f, 0.48f), delegate
+            var mBtn = CreateButton(box, "Start Mode: Age 10 Neighbourhood", new Color(0.24f, 0.46f, 0.48f), delegate
             {
                 _selectedStartMode = _selectedStartMode == StartingLifeMode.MvpAgeTen
                     ? StartingLifeMode.FromConception
                     : StartingLifeMode.MvpAgeTen;
                 _modeBtnText.text = _selectedStartMode == StartingLifeMode.MvpAgeTen
-                    ? "Start Mode: Age 10 MVP Neighbourhood"
+                    ? "Start Mode: Age 10 Neighbourhood"
                     : "Start Mode: From Conception (Full 12-Stage)";
             }, 42f);
             _modeBtnText = mBtn.GetComponentInChildren<Text>();
@@ -767,7 +1107,7 @@ namespace LifeEverySecond.Unity.UI
         private void BuildPrenatalPanel()
         {
             _prenatalPanel = CreatePanel(_canvas.transform, "PrenatalPanel", new Color(0.05f, 0.04f, 0.10f, 0.96f), Vector2.zero, Vector2.one);
-            var box = CreateVerticalBox(_prenatalPanel.transform, 560f);
+            var box = CreateVerticalBox(_prenatalPanel.transform, 580f);
             _prenatalTitle = CreateText(box, "Conception", 24, new Color(1f, 0.80f, 0.45f), TextAnchor.MiddleCenter);
             _prenatalDesc = CreateText(box, "", 16, Color.white, TextAnchor.MiddleCenter);
             var choicesObj = new GameObject("Choices");
@@ -785,14 +1125,12 @@ namespace LifeEverySecond.Unity.UI
         {
             _hudPanel = CreatePanel(_canvas.transform, "HudPanel", new Color(0f, 0f, 0f, 0f), Vector2.zero, Vector2.one);
 
-            // Top HUD bar
-            var topBar = CreatePanel(_hudPanel.transform, "TopBar", new Color(0.04f, 0.06f, 0.10f, 0.84f), new Vector2(0f, 0.90f), new Vector2(1f, 1f));
-            _hudTopStats = CreateAnchoredText(topBar.transform, new Vector2(0.02f, 0.45f), new Vector2(0.55f, 0.95f), 16, Color.white, TextAnchor.MiddleLeft);
-            _hudZone = CreateAnchoredText(topBar.transform, new Vector2(0.02f, 0.05f), new Vector2(0.48f, 0.45f), 13, new Color(0.65f, 0.88f, 1f), TextAnchor.MiddleLeft);
-            _hudClock = CreateAnchoredText(topBar.transform, new Vector2(0.48f, 0.48f), new Vector2(0.98f, 0.95f), 15, new Color(1f, 0.86f, 0.46f), TextAnchor.MiddleRight);
+            var topBar = CreatePanel(_hudPanel.transform, "TopBar", new Color(0.04f, 0.06f, 0.10f, 0.86f), new Vector2(0f, 0.90f), new Vector2(1f, 1f));
+            _hudTopStats = CreateAnchoredText(topBar.transform, new Vector2(0.02f, 0.46f), new Vector2(0.54f, 0.95f), 16, Color.white, TextAnchor.MiddleLeft);
+            _hudZone = CreateAnchoredText(topBar.transform, new Vector2(0.02f, 0.06f), new Vector2(0.50f, 0.46f), 13, new Color(0.65f, 0.88f, 1f), TextAnchor.MiddleLeft);
+            _hudClock = CreateAnchoredText(topBar.transform, new Vector2(0.46f, 0.48f), new Vector2(0.98f, 0.95f), 15, new Color(1f, 0.86f, 0.46f), TextAnchor.MiddleRight);
 
-            // Speed buttons
-            var speedBar = CreatePanel(topBar.transform, "SpeedBar", new Color(0f, 0f, 0f, 0f), new Vector2(0.60f, 0.05f), new Vector2(0.98f, 0.46f));
+            var speedBar = CreatePanel(topBar.transform, "SpeedBar", new Color(0f, 0f, 0f, 0f), new Vector2(0.62f, 0.06f), new Vector2(0.98f, 0.46f));
             var hlg = speedBar.AddComponent<HorizontalLayoutGroup>();
             hlg.spacing = 6f;
             CreateButton(speedBar.transform, "||", new Color(0.4f, 0.22f, 0.24f), delegate { GameManager.Instance.SetSimulationSpeed(SimulationSpeed.Paused); }, 24f);
@@ -801,24 +1139,47 @@ namespace LifeEverySecond.Unity.UI
             CreateButton(speedBar.transform, "5x", new Color(0.2f, 0.42f, 0.65f), delegate { GameManager.Instance.SetSimulationSpeed(SimulationSpeed.Faster5x); }, 24f);
             CreateButton(speedBar.transform, "10x", new Color(0.2f, 0.42f, 0.65f), delegate { GameManager.Instance.SetSimulationSpeed(SimulationSpeed.Ultra10x); }, 24f);
 
-            // Left Needs HUD
-            var needsBox = CreatePanel(_hudPanel.transform, "NeedsBox", new Color(0.04f, 0.06f, 0.10f, 0.80f), new Vector2(0.015f, 0.04f), new Vector2(0.25f, 0.38f));
-            _hudNeedsText = CreateAnchoredText(needsBox.transform, new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.94f), 13, new Color(0.90f, 0.94f, 0.98f), TextAnchor.UpperLeft);
+            // Compact Bottom-Left Needs Summary + Mini Progress Bars
+            var needsBox = CreatePanel(_hudPanel.transform, "NeedsBox", new Color(0.04f, 0.06f, 0.10f, 0.82f), new Vector2(0.01f, 0.015f), new Vector2(0.42f, 0.125f));
+            _hudNeedsText = CreateAnchoredText(needsBox.transform, new Vector2(0.02f, 0.36f), new Vector2(0.98f, 0.96f), 11, new Color(0.92f, 0.95f, 1f), TextAnchor.MiddleLeft);
+
+            var barsRow = CreatePanel(needsBox.transform, "NeedBarsRow", new Color(0f, 0f, 0f, 0f), new Vector2(0.02f, 0.10f), new Vector2(0.98f, 0.30f));
+            var bh = barsRow.AddComponent<HorizontalLayoutGroup>();
+            bh.spacing = 4f;
+            _needBars = new Image[10];
+            for (int i = 0; i < 10; i++)
+            {
+                var bg = new GameObject("BarBG_" + i);
+                bg.transform.SetParent(barsRow.transform, false);
+                var bgImg = bg.AddComponent<Image>();
+                bgImg.color = new Color(0.14f, 0.18f, 0.24f, 0.9f);
+                var fill = new GameObject("Fill");
+                fill.transform.SetParent(bg.transform, false);
+                var frt = fill.AddComponent<RectTransform>();
+                frt.anchorMin = Vector2.zero;
+                frt.anchorMax = Vector2.one;
+                frt.offsetMin = Vector2.zero;
+                frt.offsetMax = Vector2.zero;
+                _needBars[i] = fill.AddComponent<Image>();
+                _needBars[i].color = new Color(0.24f, 0.78f, 0.48f);
+            }
 
             // Bottom-Right Quick Panels Bar
-            var quickBar = CreatePanel(_hudPanel.transform, "QuickActions", new Color(0.04f, 0.06f, 0.10f, 0.82f), new Vector2(0.32f, 0.02f), new Vector2(0.985f, 0.095f));
+            var quickBar = CreatePanel(_hudPanel.transform, "QuickActions", new Color(0.04f, 0.06f, 0.10f, 0.84f), new Vector2(0.43f, 0.015f), new Vector2(0.99f, 0.095f));
             var qh = quickBar.AddComponent<HorizontalLayoutGroup>();
-            qh.spacing = 6f;
-            qh.padding = new RectOffset(6, 6, 4, 4);
+            qh.spacing = 5f;
+            qh.padding = new RectOffset(5, 5, 4, 4);
+            CreateButton(quickBar.transform, "Life", new Color(0.42f, 0.34f, 0.70f), OpenLifeStagePanel, 34f);
+            CreateButton(quickBar.transform, "[P] Phone", new Color(0.16f, 0.56f, 0.58f), delegate { OpenSmartphonePanel("Contacts"); }, 34f);
             CreateButton(quickBar.transform, "[I] Bag", new Color(0.22f, 0.42f, 0.62f), OpenInventoryPanel, 34f);
             CreateButton(quickBar.transform, "[R] Bond", new Color(0.55f, 0.28f, 0.50f), OpenRelationshipsPanel, 34f);
             CreateButton(quickBar.transform, "[M] Map", new Color(0.20f, 0.54f, 0.42f), OpenMapPanel, 34f);
             CreateButton(quickBar.transform, "[C] Work", new Color(0.62f, 0.44f, 0.18f), OpenEducationCareerPanel, 34f);
             CreateButton(quickBar.transform, "[J] Log", new Color(0.34f, 0.36f, 0.48f), OpenJournalPanel, 34f);
-            CreateButton(quickBar.transform, "Pause [Esc]", new Color(0.52f, 0.22f, 0.24f), TogglePauseMenu, 34f);
+            CreateButton(quickBar.transform, "Esc", new Color(0.52f, 0.22f, 0.24f), TogglePauseMenu, 34f);
 
             // Interaction Prompt Pill
-            var promptBg = CreatePanel(_hudPanel.transform, "PromptBanner", new Color(0.04f, 0.06f, 0.12f, 0.90f), new Vector2(0.30f, 0.13f), new Vector2(0.70f, 0.19f));
+            var promptBg = CreatePanel(_hudPanel.transform, "PromptBanner", new Color(0.04f, 0.06f, 0.12f, 0.90f), new Vector2(0.30f, 0.145f), new Vector2(0.70f, 0.205f));
             _hudPromptText = CreateAnchoredText(promptBg.transform, Vector2.zero, Vector2.one, 15, new Color(1f, 0.86f, 0.42f), TextAnchor.MiddleCenter);
             promptBg.SetActive(false);
         }
@@ -830,21 +1191,20 @@ namespace LifeEverySecond.Unity.UI
             CreateText(box, "PAUSED", 28, Color.white, TextAnchor.MiddleCenter);
             CreateButton(box, "Resume Life", new Color(0.18f, 0.58f, 0.40f), TogglePauseMenu, 44f);
             CreateButton(box, "Save / Load Slots", new Color(0.22f, 0.44f, 0.72f), delegate { _pausePanel.SetActive(false); OpenSaveLoadPanel(false); }, 44f);
-            CreateButton(box, "Settings", new Color(0.28f, 0.34f, 0.44f), delegate { _pausePanel.SetActive(false); OpenSettingsPanel(); }, 44f);
+            CreateButton(box, "Settings & Quality", new Color(0.28f, 0.34f, 0.44f), delegate { _pausePanel.SetActive(false); OpenSettingsPanel(); }, 44f);
             CreateButton(box, "Return to Main Menu", new Color(0.55f, 0.24f, 0.26f), ShowMainMenu, 44f);
         }
 
         private void BuildModalPanel()
         {
             _modalPanel = CreatePanel(_canvas.transform, "ModalPanel", new Color(0.02f, 0.03f, 0.06f, 0.90f), Vector2.zero, Vector2.one);
-            var card = CreatePanel(_modalPanel.transform, "ModalCard", new Color(0.07f, 0.10f, 0.16f, 0.98f), new Vector2(0.14f, 0.10f), new Vector2(0.86f, 0.90f));
+            var card = CreatePanel(_modalPanel.transform, "ModalCard", new Color(0.07f, 0.10f, 0.16f, 0.98f), new Vector2(0.12f, 0.09f), new Vector2(0.88f, 0.91f));
 
             var header = CreatePanel(card.transform, "ModalHeader", new Color(0.10f, 0.14f, 0.22f, 1f), new Vector2(0f, 0.88f), new Vector2(1f, 1f));
             _modalTitle = CreateAnchoredText(header.transform, new Vector2(0.03f, 0f), new Vector2(0.84f, 1f), 20, new Color(1f, 0.82f, 0.40f), TextAnchor.MiddleLeft);
             var closeBtn = CreatePanel(header.transform, "CloseBtn", new Color(0f, 0f, 0f, 0f), new Vector2(0.86f, 0.15f), new Vector2(0.98f, 0.85f));
             CreateButton(closeBtn.transform, "Close", new Color(0.65f, 0.22f, 0.26f), CloseModal, 34f);
 
-            // Scrollable Body
             var scrollObj = CreatePanel(card.transform, "ScrollArea", new Color(0f, 0f, 0f, 0f), new Vector2(0.02f, 0.03f), new Vector2(0.98f, 0.86f));
             var scroll = scrollObj.AddComponent<ScrollRect>();
             scroll.horizontal = false;
@@ -869,7 +1229,7 @@ namespace LifeEverySecond.Unity.UI
         private void BuildDeathPanel()
         {
             _deathPanel = CreatePanel(_canvas.transform, "DeathPanel", new Color(0.04f, 0.02f, 0.04f, 0.96f), Vector2.zero, Vector2.one);
-            var box = CreateVerticalBox(_deathPanel.transform, 460f);
+            var box = CreateVerticalBox(_deathPanel.transform, 480f);
             CreateText(box, "A LIFE REMEMBERED", 28, new Color(1f, 0.72f, 0.42f), TextAnchor.MiddleCenter);
             _deathSummaryText = CreateText(box, "", 16, Color.white, TextAnchor.MiddleCenter);
             CreateButton(box, "Start a New Life", new Color(0.20f, 0.48f, 0.74f), ShowMainMenu, 46f);
@@ -877,7 +1237,7 @@ namespace LifeEverySecond.Unity.UI
 
         private void BuildToastBanner()
         {
-            var toastBg = CreatePanel(_canvas.transform, "ToastBanner", new Color(0.06f, 0.14f, 0.24f, 0.95f), new Vector2(0.24f, 0.82f), new Vector2(0.76f, 0.885f));
+            var toastBg = CreatePanel(_canvas.transform, "ToastBanner", new Color(0.06f, 0.14f, 0.24f, 0.95f), new Vector2(0.22f, 0.82f), new Vector2(0.78f, 0.885f));
             _toastText = CreateAnchoredText(toastBg.transform, Vector2.zero, Vector2.one, 15, new Color(0.55f, 0.96f, 0.78f), TextAnchor.MiddleCenter);
             toastBg.SetActive(false);
         }
@@ -903,6 +1263,21 @@ namespace LifeEverySecond.Unity.UI
             return go;
         }
 
+        private static Transform CreateHorizontalRow(Transform parent, float height)
+        {
+            var go = new GameObject("Row");
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.sizeDelta = new Vector2(0f, height);
+            var le = go.AddComponent<LayoutElement>();
+            le.minHeight = height;
+            var hlg = go.AddComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 6f;
+            hlg.childControlHeight = true;
+            hlg.childControlWidth = true;
+            return go.transform;
+        }
+
         private static Transform CreateVerticalBox(Transform parent, float width)
         {
             var go = new GameObject("Box");
@@ -910,7 +1285,7 @@ namespace LifeEverySecond.Unity.UI
             var rt = go.AddComponent<RectTransform>();
             rt.anchorMin = new Vector2(0.5f, 0.5f);
             rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.sizeDelta = new Vector2(width, 520f);
+            rt.sizeDelta = new Vector2(width, 540f);
             var vlg = go.AddComponent<VerticalLayoutGroup>();
             vlg.spacing = 12f;
             vlg.childAlignment = TextAnchor.MiddleCenter;
@@ -976,12 +1351,12 @@ namespace LifeEverySecond.Unity.UI
             var trt = txtObj.AddComponent<RectTransform>();
             trt.anchorMin = Vector2.zero;
             trt.anchorMax = Vector2.one;
-            trt.offsetMin = new Vector2(8f, 2f);
-            trt.offsetMax = new Vector2(-8f, -2f);
+            trt.offsetMin = new Vector2(6f, 2f);
+            trt.offsetMax = new Vector2(-6f, -2f);
             var txt = txtObj.AddComponent<Text>();
             txt.font = _font;
             txt.text = label;
-            txt.fontSize = 14;
+            txt.fontSize = 13;
             txt.color = Color.white;
             txt.alignment = TextAnchor.MiddleCenter;
             return btn;

@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using LifeEverySecond.Simulation.World;
+using LifeEverySecond.Unity.Character;
 using LifeEverySecond.Unity.Core;
 
 namespace LifeEverySecond.Unity.Player
@@ -19,19 +20,21 @@ namespace LifeEverySecond.Unity.Player
         public Transform cameraTransform;
 
         private CharacterController _cc;
+        private CharacterVisualPresenter _presenter;
         private Vector3 _velocity;
         private bool _isGrounded;
 
-        // Unity Input System runtime actions (also ready for mobile virtual controls)
         private InputAction _moveAction;
         private InputAction _sprintAction;
         private InputAction _jumpAction;
         private InputAction _interactAction;
         private InputAction _pauseAction;
+        private InputAction _vehicleAction;
 
-        // Future Mobile Touch Override Hooks
+        // Mobile Touch Override Hooks
         private Vector2 _virtualMove;
         private bool _virtualSprint;
+        private bool _virtualJumpQueued;
 
         public bool ControlsEnabled { get; set; }
 
@@ -64,26 +67,59 @@ namespace LifeEverySecond.Unity.Player
                 .With("Right", "<Keyboard>/rightArrow");
             _moveAction.AddBinding("<Gamepad>/leftStick");
 
-            _sprintAction = new InputAction("Sprint", InputActionType.Button, "<Keyboard>/leftShift");
-            _jumpAction = new InputAction("Jump", InputActionType.Button, "<Keyboard>/space");
-            _interactAction = new InputAction("Interact", InputActionType.Button, "<Keyboard>/e");
-            _pauseAction = new InputAction("Pause", InputActionType.Button, "<Keyboard>/escape");
+            _sprintAction = new InputAction("Sprint", InputActionType.Button);
+            _sprintAction.AddBinding("<Keyboard>/leftShift");
+            _sprintAction.AddBinding("<Gamepad>/leftStickPress");
 
-            _interactAction.performed += ctx =>
-            {
-                if (ControlsEnabled && OnInteractPressed != null)
-                {
-                    OnInteractPressed.Invoke();
-                }
-            };
+            _jumpAction = new InputAction("Jump", InputActionType.Button);
+            _jumpAction.AddBinding("<Keyboard>/space");
+            _jumpAction.AddBinding("<Gamepad>/buttonSouth");
 
-            _pauseAction.performed += ctx =>
+            _interactAction = new InputAction("Interact", InputActionType.Button);
+            _interactAction.AddBinding("<Keyboard>/e");
+            _interactAction.AddBinding("<Gamepad>/buttonWest");
+
+            _pauseAction = new InputAction("Pause", InputActionType.Button);
+            _pauseAction.AddBinding("<Keyboard>/escape");
+            _pauseAction.AddBinding("<Gamepad>/start");
+
+            _vehicleAction = new InputAction("Vehicle", InputActionType.Button);
+            _vehicleAction.AddBinding("<Keyboard>/v");
+
+            _interactAction.performed += HandleInteractAction;
+            _pauseAction.performed += HandlePauseAction;
+            _vehicleAction.performed += HandleVehicleAction;
+        }
+
+        private void HandleInteractAction(InputAction.CallbackContext ctx)
+        {
+            if (ControlsEnabled && OnInteractPressed != null)
             {
-                if (OnPausePressed != null)
-                {
-                    OnPausePressed.Invoke();
-                }
-            };
+                if (_presenter != null) _presenter.CurrentState = CharacterAnimState.Interact;
+                OnInteractPressed.Invoke();
+            }
+        }
+
+        private void HandlePauseAction(InputAction.CallbackContext ctx)
+        {
+            if (OnPausePressed != null)
+            {
+                OnPausePressed.Invoke();
+            }
+        }
+
+        private void HandleVehicleAction(InputAction.CallbackContext ctx)
+        {
+            var gm = GameManager.Instance;
+            if (!ControlsEnabled || gm == null || gm.Simulation == null) return;
+            bool active = gm.Simulation.World.ToggleVehicleActive();
+            if (gm.uiManager != null)
+            {
+                string msg = gm.Simulation.World.EquippedVehicle == VehicleType.None
+                    ? "Visit Gupta/City Shop or Career menu to buy a Bicycle or Scooter."
+                    : (active ? "Mounted " + gm.Simulation.World.EquippedVehicle : "Dismounted vehicle.");
+                gm.uiManager.ShowNotificationToast(msg);
+            }
         }
 
         private void OnEnable()
@@ -93,6 +129,7 @@ namespace LifeEverySecond.Unity.Player
             if (_jumpAction != null) _jumpAction.Enable();
             if (_interactAction != null) _interactAction.Enable();
             if (_pauseAction != null) _pauseAction.Enable();
+            if (_vehicleAction != null) _vehicleAction.Enable();
         }
 
         private void OnDisable()
@@ -102,6 +139,21 @@ namespace LifeEverySecond.Unity.Player
             if (_jumpAction != null) _jumpAction.Disable();
             if (_interactAction != null) _interactAction.Disable();
             if (_pauseAction != null) _pauseAction.Disable();
+            if (_vehicleAction != null) _vehicleAction.Disable();
+        }
+
+        private void OnDestroy()
+        {
+            if (_interactAction != null) _interactAction.performed -= HandleInteractAction;
+            if (_pauseAction != null) _pauseAction.performed -= HandlePauseAction;
+            if (_vehicleAction != null) _vehicleAction.performed -= HandleVehicleAction;
+
+            if (_moveAction != null) _moveAction.Dispose();
+            if (_sprintAction != null) _sprintAction.Dispose();
+            if (_jumpAction != null) _jumpAction.Dispose();
+            if (_interactAction != null) _interactAction.Dispose();
+            if (_pauseAction != null) _pauseAction.Dispose();
+            if (_vehicleAction != null) _vehicleAction.Dispose();
         }
 
         public void SetVirtualMoveInput(Vector2 move, bool sprint = false)
@@ -110,10 +162,23 @@ namespace LifeEverySecond.Unity.Player
             _virtualSprint = sprint;
         }
 
+        public void SetVirtualSprint(bool sprint)
+        {
+            _virtualSprint = sprint;
+        }
+
+        public void TriggerVirtualJump()
+        {
+            _virtualJumpQueued = true;
+        }
+
         public void TriggerVirtualInteract()
         {
             if (ControlsEnabled && OnInteractPressed != null)
+            {
+                if (_presenter != null) _presenter.CurrentState = CharacterAnimState.Interact;
                 OnInteractPressed.Invoke();
+            }
         }
 
         private void Update()
@@ -121,9 +186,15 @@ namespace LifeEverySecond.Unity.Player
             var gm = GameManager.Instance;
             if (gm == null || gm.Simulation == null) return;
 
+            if (_presenter != null)
+            {
+                _presenter.ApplyAgeStageVisuals(gm.Simulation.LifeCycle.AgeYears);
+            }
+
             if (!ControlsEnabled || !gm.Simulation.LifeCycle.CanWalkWorld)
             {
                 gm.Simulation.IsPlayerRunning = false;
+                if (_presenter != null) _presenter.TickAnimation(Time.deltaTime, 0f);
                 return;
             }
 
@@ -144,7 +215,9 @@ namespace LifeEverySecond.Unity.Player
             bool runningNow = isSprinting && canSprint && moveInput.sqrMagnitude > 0.05f;
             gm.Simulation.IsPlayerRunning = runningNow;
 
-            float speedMultiplier = gm.Simulation.Health.MovementSpeedMultiplier;
+            float speedMultiplier = gm.Simulation.Health.MovementSpeedMultiplier
+                                  * gm.Simulation.Needs.GetMovementSpeedModifier(gm.Simulation.LifeCycle.AgeYears)
+                                  * gm.Simulation.World.GetVehicleSpeedMultiplier();
             float targetSpeed = (runningNow ? runSpeed : walkSpeed) * speedMultiplier;
 
             Vector3 camForward = Vector3.forward;
@@ -168,69 +241,39 @@ namespace LifeEverySecond.Unity.Player
                 transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, rotationSpeed * Time.deltaTime);
             }
 
-            if (_jumpAction.WasPressedThisFrame() && _isGrounded)
+            bool wantJump = _jumpAction.WasPressedThisFrame() || _virtualJumpQueued;
+            _virtualJumpQueued = false;
+            if (wantJump && _isGrounded)
             {
                 _velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
+                if (_presenter != null) _presenter.CurrentState = CharacterAnimState.Jump;
             }
 
             _velocity.y += gravity * Time.deltaTime;
             _cc.Move(_velocity * Time.deltaTime);
 
-            // Sync position & age scale into Simulation
-            UpdateAgeVisualScale(gm.Simulation.LifeCycle.AgeYears);
+            if (_presenter != null)
+            {
+                _presenter.TickAnimation(Time.deltaTime, moveDir.magnitude * targetSpeed);
+            }
+
             gm.Simulation.World.UpdatePlayerZone(
                 new WorldPosition(transform.position.x, transform.position.y, transform.position.z),
                 false
             );
         }
 
-        private void UpdateAgeVisualScale(int ageYears)
-        {
-            float heightScale = ageYears < 6 ? 0.72f : (ageYears < 13 ? 0.86f : 1.0f);
-            transform.localScale = new Vector3(heightScale, heightScale, heightScale);
-        }
-
         private void EnsureVisualModel()
         {
-            if (transform.childCount > 0) return;
-
-            var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            body.name = "BodyMesh";
-            Destroy(body.GetComponent<Collider>());
-            body.transform.SetParent(transform, false);
-            body.transform.localPosition = new Vector3(0f, 0.85f, 0f);
-            body.transform.localScale = new Vector3(0.55f, 0.65f, 0.55f);
-            SetColor(body, new Color(0.18f, 0.45f, 0.82f));
-
-            var head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            head.name = "HeadMesh";
-            Destroy(head.GetComponent<Collider>());
-            head.transform.SetParent(transform, false);
-            head.transform.localPosition = new Vector3(0f, 1.52f, 0f);
-            head.transform.localScale = new Vector3(0.36f, 0.36f, 0.36f);
-            SetColor(head, new Color(0.84f, 0.66f, 0.52f));
-
-            var backpack = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            backpack.name = "BackpackMesh";
-            Destroy(backpack.GetComponent<Collider>());
-            backpack.transform.SetParent(transform, false);
-            backpack.transform.localPosition = new Vector3(0f, 0.96f, -0.26f);
-            backpack.transform.localScale = new Vector3(0.36f, 0.44f, 0.18f);
-            SetColor(backpack, new Color(0.85f, 0.35f, 0.16f));
-        }
-
-        private static void SetColor(GameObject go, Color c)
-        {
-            var r = go.GetComponent<Renderer>();
-            if (r != null)
-            {
-                var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-                if (shader != null)
-                {
-                    r.material = new Material(shader);
-                    r.material.color = c;
-                }
-            }
+            if (_presenter != null) return;
+            _presenter = gameObject.AddComponent<CharacterVisualPresenter>();
+            _presenter.Configure(
+                new Color(0.18f, 0.45f, 0.82f),
+                new Color(0.84f, 0.66f, 0.52f),
+                new Color(0.14f, 0.17f, 0.24f),
+                true,
+                10
+            );
         }
     }
 }

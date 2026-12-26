@@ -33,6 +33,7 @@ namespace LifeEverySecond.Unity.Core
         public SaveSystem SaveSys { get; private set; }
 
         private int _lastAutoSaveDay = -1;
+        private bool _isModalPaused;
 
         private void Awake()
         {
@@ -70,11 +71,15 @@ namespace LifeEverySecond.Unity.Core
             {
                 playerController.OnPausePressed -= HandlePauseToggle;
             }
+            if (Instance == this)
+            {
+                Instance = null;
+            }
         }
 
         private void Update()
         {
-            if (Simulation == null) return;
+            if (Simulation == null || _isModalPaused) return;
 
             Simulation.StepRealTime(Time.deltaTime);
 
@@ -100,10 +105,10 @@ namespace LifeEverySecond.Unity.Core
             BindSimulationEvents();
 
             _lastAutoSaveDay = Simulation.Time.TotalSimDays;
+            _isModalPaused = false;
 
-            // Place player just in front of Sharma Residence entrance
             var homePos = Simulation.World.PlayerPosition;
-            TeleportPlayer(new Vector3(homePos.X, 0.1f, homePos.Z + 2.2f));
+            TeleportPlayer(new Vector3(homePos.X, 0.1f, homePos.Z + 2.0f));
             if (npcDirector != null) npcDirector.RebuildAgentsFromSimulation(this);
 
             if (mode == StartingLifeMode.FromConception)
@@ -145,6 +150,7 @@ namespace LifeEverySecond.Unity.Core
             Simulation = loaded;
             BindSimulationEvents();
             _lastAutoSaveDay = Simulation.Time.TotalSimDays;
+            _isModalPaused = false;
 
             var pos = Simulation.World.PlayerPosition;
             TeleportPlayer(new Vector3(pos.X, 0.1f, pos.Z));
@@ -182,11 +188,22 @@ namespace LifeEverySecond.Unity.Core
         {
             if (playerController != null) playerController.ControlsEnabled = active;
             if (cameraController != null) cameraController.OrbitEnabled = active;
+            _isModalPaused = !active;
         }
 
         public void SetSimulationSpeed(SimulationSpeed speed)
         {
             if (Simulation != null) Simulation.Time.SetSpeed(speed);
+        }
+
+        public void SetQualityLevel(int index)
+        {
+            string[] names = QualitySettings.names;
+            if (names != null && index >= 0 && index < names.Length)
+            {
+                QualitySettings.SetQualityLevel(index, true);
+                if (uiManager != null) uiManager.ShowNotificationToast("Graphics Quality: " + names[index]);
+            }
         }
 
         private void HandlePauseToggle()

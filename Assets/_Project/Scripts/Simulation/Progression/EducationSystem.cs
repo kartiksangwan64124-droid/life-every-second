@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LifeEverySecond.Simulation.Character;
 using LifeEverySecond.Simulation.Core;
 
 namespace LifeEverySecond.Simulation.Progression
@@ -23,6 +24,7 @@ namespace LifeEverySecond.Simulation.Progression
         public float HomeworkScore { get; private set; }
         public float ExamAverage { get; private set; }
         public bool GraduatedHighSchool { get; private set; }
+        public string SubjectInterest { get; set; }
 
         public bool IsEnrolledCollege { get; private set; }
         public CollegeDegree ActiveDegree { get; private set; }
@@ -34,6 +36,7 @@ namespace LifeEverySecond.Simulation.Progression
         public EducationSystem(int startingAgeYears)
         {
             SchoolName = "Navjeevan Public School";
+            SubjectInterest = "General";
             _skills = new Dictionary<string, float>();
             InitSkills();
 
@@ -86,28 +89,50 @@ namespace LifeEverySecond.Simulation.Progression
 
         public string AttendClass(float intelligence)
         {
+            return AttendClass(intelligence, 1.0f);
+        }
+
+        public string AttendClass(float intelligence, float productivityMult)
+        {
             if (!IsEnrolledSchool && !IsEnrolledCollege)
                 return "You are not currently enrolled in school or college.";
 
-            AttendanceScore = Math.Min(100f, AttendanceScore + 3.5f);
-            float gain = 1.8f + (intelligence / 100f) * 1.5f;
+            AttendanceScore = Math.Min(100f, AttendanceScore + 3.5f * productivityMult);
+            float gain = (1.8f + (intelligence / 100f) * 1.5f) * productivityMult;
             TrainSkill("Mathematics", gain * 0.7f);
             TrainSkill("Science", gain * 0.7f);
             TrainSkill("Communication", gain * 0.5f);
+            if (IsEnrolledCollege)
+            {
+                if (ActiveDegree == CollegeDegree.BTech) TrainSkill("Coding", gain * 1.1f);
+                else if (ActiveDegree == CollegeDegree.MBBS) TrainSkill("Medicine", gain * 1.1f);
+                else if (ActiveDegree == CollegeDegree.BCom) TrainSkill("Finance", gain * 1.1f);
+            }
             return "Attended class and took sharp notes.";
         }
 
         public string DoHomework(float discipline)
         {
-            HomeworkScore = Math.Min(100f, HomeworkScore + 6f + discipline * 0.05f);
-            TrainSkill("Mathematics", 1.2f);
-            TrainSkill("Communication", 0.8f);
+            return DoHomework(discipline, 1.0f);
+        }
+
+        public string DoHomework(float discipline, float productivityMult)
+        {
+            HomeworkScore = Math.Min(100f, HomeworkScore + (6f + discipline * 0.05f) * productivityMult);
+            TrainSkill("Mathematics", 1.2f * productivityMult);
+            TrainSkill("Communication", 0.8f * productivityMult);
             return "Completed homework assignments.";
         }
 
         public float TakeExam(float intelligence, DeterministicRng rng)
         {
-            float score = (AttendanceScore * 0.25f) + (HomeworkScore * 0.30f) + (intelligence * 0.45f) + rng.RangeFloat(-6f, 6f);
+            return TakeExam(intelligence, rng, 1.0f);
+        }
+
+        public float TakeExam(float intelligence, DeterministicRng rng, float productivityMult)
+        {
+            float focusMod = (productivityMult - 1.0f) * 16f;
+            float score = (AttendanceScore * 0.25f) + (HomeworkScore * 0.30f) + (intelligence * 0.45f) + focusMod + rng.RangeFloat(-6f, 6f);
             if (score < 0f) score = 0f;
             if (score > 100f) score = 100f;
             ExamAverage = (ExamAverage * 0.6f) + (score * 0.4f);
@@ -120,6 +145,40 @@ namespace LifeEverySecond.Simulation.Progression
             IsEnrolledCollege = true;
             ActiveDegree = degree;
             CollegeYearsCompleted = 0;
+            return true;
+        }
+
+        public bool EnrollCollegeWithTuition(
+            CollegeDegree degree,
+            EconomySystem economy,
+            SimulationConfig cfg,
+            float scholarshipDiscount01,
+            out string message)
+        {
+            if (!GraduatedHighSchool || degree == CollegeDegree.None)
+            {
+                message = "Requires High School graduation before college enrollment.";
+                return false;
+            }
+            if (IsEnrolledCollege)
+            {
+                message = "Already enrolled in " + ActiveDegree + ".";
+                return false;
+            }
+
+            float baseTuition = cfg != null ? cfg.CollegeTuitionPerYearINR : 14000f;
+            if (degree == CollegeDegree.MBBS) baseTuition *= 1.35f;
+            float finalFee = economy.AdjustForInflation(baseTuition * (1f - Math.Min(0.6f, Math.Max(0f, scholarshipDiscount01))));
+            if (!economy.SpendMoney(finalFee, "College Tuition (" + degree + ")"))
+            {
+                message = string.Format("Need Rs. {0:0} for {1} tuition (or take an education loan).", finalFee, degree);
+                return false;
+            }
+
+            IsEnrolledCollege = true;
+            ActiveDegree = degree;
+            CollegeYearsCompleted = 0;
+            message = string.Format("Enrolled in {0}! Paid Rs. {1:0} tuition.", degree, finalFee);
             return true;
         }
 
@@ -173,6 +232,7 @@ namespace LifeEverySecond.Simulation.Progression
         {
             var d = new Dictionary<string, object>();
             d["schoolName"] = SchoolName;
+            d["interest"] = SubjectInterest;
             d["grade"] = SchoolGradeLevel;
             d["enrolledSchool"] = IsEnrolledSchool;
             d["attendance"] = AttendanceScore;
@@ -194,8 +254,9 @@ namespace LifeEverySecond.Simulation.Progression
         {
             if (d == null) return;
             SchoolName = JsonCodec.GetString(d, "schoolName", "Navjeevan Public School");
-            SchoolGradeLevel = JsonCodec.GetInt(d, "grade", 5);
-            IsEnrolledSchool = JsonCodec.GetBool(d, "enrolledSchool", true);
+            SubjectInterest = JsonCodec.GetString(d, "interest", "General");
+            SchoolGradeLevel = JsonCodec.GetInt(d, "grade", 0);
+            IsEnrolledSchool = JsonCodec.GetBool(d, "enrolledSchool", false);
             AttendanceScore = JsonCodec.GetFloat(d, "attendance", 75f);
             HomeworkScore = JsonCodec.GetFloat(d, "homework", 70f);
             ExamAverage = JsonCodec.GetFloat(d, "examAvg", 70f);

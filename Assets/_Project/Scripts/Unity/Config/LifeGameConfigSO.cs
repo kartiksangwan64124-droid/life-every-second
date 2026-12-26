@@ -16,6 +16,17 @@ namespace LifeEverySecond.Unity.Config
         public float fullSimulationRadiusMeters = 35f;
         public float simplifiedSimulationRadiusMeters = 90f;
 
+        [Header("Needs & Health Balance")]
+        public float needDrainMultiplier = 1.0f;
+        public float stressGainMultiplier = 1.0f;
+        public float fitnessDecayPerDay = 0.35f;
+
+        [Header("Economy & Lifecycle Balance")]
+        public float baseApartmentRentINR = 6500f;
+        public float baseVillaPurchaseINR = 280000f;
+        public float collegeTuitionPerYearINR = 14000f;
+        public int retirementAgeYears = 62;
+
         public SimulationConfig ToSimulationConfig()
         {
             return new SimulationConfig
@@ -25,7 +36,14 @@ namespace LifeEverySecond.Unity.Config
                 StartCalendarYear = startCalendarYear,
                 AnnualInflationRate = annualInflationRate,
                 FullSimulationRadiusMeters = fullSimulationRadiusMeters,
-                SimplifiedSimulationRadiusMeters = simplifiedSimulationRadiusMeters
+                SimplifiedSimulationRadiusMeters = simplifiedSimulationRadiusMeters,
+                NeedDrainMultiplier = needDrainMultiplier,
+                StressGainMultiplier = stressGainMultiplier,
+                FitnessDecayPerDay = fitnessDecayPerDay,
+                BaseApartmentRentINR = baseApartmentRentINR,
+                BaseVillaPurchaseINR = baseVillaPurchaseINR,
+                CollegeTuitionPerYearINR = collegeTuitionPerYearINR,
+                RetirementAgeYears = retirementAgeYears
             };
         }
     }

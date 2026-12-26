@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.AI;
 using LifeEverySecond.Simulation.NPC;
+using LifeEverySecond.Unity.Character;
 using LifeEverySecond.Unity.Core;
 using LifeEverySecond.Unity.Player;
 using LifeEverySecond.Unity.UI;
@@ -13,8 +14,11 @@ namespace LifeEverySecond.Unity.NPC
         public string npcId;
 
         private NavMeshAgent _agent;
+        private CharacterVisualPresenter _presenter;
         private TextMesh _namePlate;
+        private Transform _cachedCamTransform;
         private NPCProfile _cachedProfile;
+        private Vector3 _lastPos;
 
         private void Awake()
         {
@@ -31,39 +35,40 @@ namespace LifeEverySecond.Unity.NPC
             npcId = profile.Id;
             gameObject.name = "NPC_" + profile.FullName.Replace(" ", "");
             transform.position = new Vector3(profile.Position.X, 0f, profile.Position.Z);
+            _lastPos = transform.position;
 
             EnsureVisual(profile);
         }
 
         private void EnsureVisual(NPCProfile profile)
         {
-            if (transform.childCount > 0) return;
+            if (_presenter != null) return;
 
-            float heightScale = profile.AgeYears < 10 ? 0.78f : (profile.AgeYears < 14 ? 0.88f : 1.0f);
             Color outfitColor = profile.IsFamily
                 ? new Color(0.86f, 0.45f, 0.20f)
-                : (profile.RoleLabel.Contains("Doctor") ? Color.white
+                : (profile.RoleLabel.Contains("Doctor") ? new Color(0.92f, 0.94f, 0.96f)
                 : (profile.RoleLabel.Contains("Teacher") ? new Color(0.55f, 0.25f, 0.65f)
-                : (profile.AgeYears <= 12 ? new Color(0.20f, 0.65f, 0.45f) : new Color(0.32f, 0.45f, 0.68f))));
+                : (profile.AgeYears <= 12 ? new Color(0.20f, 0.65f, 0.45f) : new Color(0.30f, 0.44f, 0.68f))));
+            Color skinColor = new Color(0.80f, 0.62f, 0.48f);
+            Color pantsColor = profile.RoleLabel.Contains("Doctor")
+                ? new Color(0.20f, 0.24f, 0.32f)
+                : new Color(0.18f, 0.20f, 0.26f);
 
-            var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            body.name = "Body";
-            body.transform.SetParent(transform, false);
-            body.transform.localPosition = new Vector3(0f, 0.85f * heightScale, 0f);
-            body.transform.localScale = new Vector3(0.52f * heightScale, 0.65f * heightScale, 0.52f * heightScale);
-            SetColor(body, outfitColor);
+            var col = GetComponent<CapsuleCollider>();
+            if (col == null)
+            {
+                col = gameObject.AddComponent<CapsuleCollider>();
+                col.height = 1.65f;
+                col.radius = 0.36f;
+                col.center = new Vector3(0f, 0.85f, 0f);
+            }
 
-            var head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            head.name = "Head";
-            Destroy(head.GetComponent<Collider>());
-            head.transform.SetParent(transform, false);
-            head.transform.localPosition = new Vector3(0f, 1.52f * heightScale, 0f);
-            head.transform.localScale = new Vector3(0.34f * heightScale, 0.34f * heightScale, 0.34f * heightScale);
-            SetColor(head, new Color(0.80f, 0.62f, 0.48f));
+            _presenter = gameObject.AddComponent<CharacterVisualPresenter>();
+            _presenter.Configure(outfitColor, skinColor, pantsColor, profile.AgeYears >= 6 && profile.AgeYears <= 17, profile.AgeYears);
 
             var labelObj = new GameObject("NamePlate");
             labelObj.transform.SetParent(transform, false);
-            labelObj.transform.localPosition = new Vector3(0f, 2.05f * heightScale, 0f);
+            labelObj.transform.localPosition = new Vector3(0f, 2.08f, 0f);
             _namePlate = labelObj.AddComponent<TextMesh>();
             _namePlate.text = profile.FullName;
             _namePlate.characterSize = 0.08f;
@@ -81,10 +86,20 @@ namespace LifeEverySecond.Unity.NPC
                 _cachedProfile = gm.Simulation.NPCs.GetById(npcId);
             if (_cachedProfile == null) return;
 
-            // Face camera for floating nameplate
-            if (_namePlate != null && Camera.main != null)
+            // Keep visual proportions & hair synchronized as NPCs age over decades
+            if (_presenter != null)
             {
-                _namePlate.transform.rotation = Quaternion.LookRotation(_namePlate.transform.position - Camera.main.transform.position);
+                _presenter.ApplyAgeStageVisuals(_cachedProfile.AgeYears);
+            }
+
+            // Face camera for floating nameplate (cached transform to avoid per-frame tag lookup)
+            if (_cachedCamTransform == null && Camera.main != null)
+            {
+                _cachedCamTransform = Camera.main.transform;
+            }
+            if (_namePlate != null && _cachedCamTransform != null)
+            {
+                _namePlate.transform.rotation = Quaternion.LookRotation(_namePlate.transform.position - _cachedCamTransform.position);
             }
 
             Vector3 simTarget = new Vector3(_cachedProfile.Position.X, 0f, _cachedProfile.Position.Z);
@@ -99,9 +114,21 @@ namespace LifeEverySecond.Unity.NPC
             }
             else
             {
-                // Tiered optimization: disable NavMesh pathing for mid/distant NPCs
                 if (_agent.enabled) _agent.enabled = false;
                 transform.position = Vector3.Lerp(transform.position, simTarget, 4f * Time.deltaTime);
+            }
+
+            float speed = (transform.position - _lastPos).magnitude / Mathf.Max(0.001f, Time.deltaTime);
+            _lastPos = transform.position;
+            if (_presenter != null)
+            {
+                if (speed < 0.15f && _cachedProfile.CurrentActivity != null)
+                {
+                    if (_cachedProfile.CurrentActivity.Contains("Sleeping")) _presenter.CurrentState = CharacterAnimState.Sleep;
+                    else if (_cachedProfile.CurrentActivity.Contains("Working")) _presenter.CurrentState = CharacterAnimState.Work;
+                    else _presenter.CurrentState = CharacterAnimState.Idle;
+                }
+                _presenter.TickAnimation(Time.deltaTime, speed);
             }
         }
 
@@ -114,23 +141,10 @@ namespace LifeEverySecond.Unity.NPC
 
         public void Interact(GameManager gm, UIManager ui)
         {
+            if (_presenter != null) _presenter.CurrentState = CharacterAnimState.Talk;
             if (_cachedProfile != null && ui != null)
             {
                 ui.OpenDialogue(_cachedProfile.Id);
-            }
-        }
-
-        private static void SetColor(GameObject go, Color c)
-        {
-            var r = go.GetComponent<Renderer>();
-            if (r != null)
-            {
-                var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-                if (shader != null)
-                {
-                    r.material = new Material(shader);
-                    r.material.color = c;
-                }
             }
         }
     }

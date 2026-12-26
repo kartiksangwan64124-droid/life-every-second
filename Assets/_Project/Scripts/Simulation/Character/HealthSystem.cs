@@ -38,10 +38,24 @@ namespace LifeEverySecond.Simulation.Character
             {
                 if (CurrentIllness == IllnessType.ViralFever || CurrentIllness == IllnessType.FoodPoisoning)
                     return 0.65f;
-                if (CurrentIllness == IllnessType.Exhaustion || CurrentIllness == IllnessType.CommonCold)
+                if (CurrentIllness == IllnessType.Exhaustion || CurrentIllness == IllnessType.CommonCold || CurrentIllness == IllnessType.ChronicStress)
                     return 0.82f;
                 if (PhysicalHealth < 35f)
                     return 0.75f;
+                return 1.0f;
+            }
+        }
+
+        public float WorkAttendanceEfficiency
+        {
+            get
+            {
+                if (CurrentIllness == IllnessType.ViralFever || CurrentIllness == IllnessType.FoodPoisoning)
+                    return 0.55f;
+                if (CurrentIllness != IllnessType.None)
+                    return 0.78f;
+                if (PhysicalHealth < 40f)
+                    return 0.72f;
                 return 1.0f;
             }
         }
@@ -51,22 +65,30 @@ namespace LifeEverySecond.Simulation.Character
             if (simMinutes <= 0) return;
             float hours = simMinutes / 60f;
 
-            // Severe unmet needs erode physical health
+            // Fitness gradually bolsters immunity; old age gradually softens peak immunity
+            float targetImmunity = 68f + needs.Fitness * 0.28f - (ageYears > 65 ? (ageYears - 65) * 0.45f : 0f);
+            if (targetImmunity < 35f) targetImmunity = 35f;
+            if (targetImmunity > 98f) targetImmunity = 98f;
+            Immunity = Immunity + (targetImmunity - Immunity) * Math.Min(1f, 0.04f * hours);
+
+            // Severe unmet needs or sustained burnout erode physical health
             float delta = 0f;
             if (needs.Hunger <= 5f) delta -= 3.5f * hours;
             if (needs.Thirst <= 5f) delta -= 4.5f * hours;
             if (needs.Sleep <= 5f) delta -= 1.8f * hours;
+            if (needs.Stress >= 90f) delta -= 1.1f * hours;
 
             // Well-fed, clean, rested body recovers naturally
-            if (needs.Hunger > 55f && needs.Thirst > 55f && needs.Energy > 50f && CurrentIllness == IllnessType.None)
+            if (needs.Hunger > 50f && needs.Thirst > 50f && needs.Energy > 45f && needs.Stress < 75f && CurrentIllness == IllnessType.None)
             {
-                float ageFactor = ageYears > 65 ? 0.45f : 1.0f;
-                delta += 1.2f * ageFactor * hours;
+                float ageFactor = ageYears > 65 ? 0.40f : 1.0f;
+                delta += (1.1f + needs.Fitness * 0.005f) * ageFactor * hours;
             }
 
             if (CurrentIllness != IllnessType.None)
             {
-                float illnessDrain = CurrentIllness == IllnessType.ViralFever ? 1.8f : 0.9f;
+                float illnessDrain = CurrentIllness == IllnessType.ViralFever ? 1.8f
+                    : (CurrentIllness == IllnessType.ChronicStress ? 1.2f : 0.9f);
                 delta -= illnessDrain * hours;
                 IllnessMinutesRemaining -= simMinutes;
                 if (IllnessMinutesRemaining <= 0)
@@ -79,17 +101,18 @@ namespace LifeEverySecond.Simulation.Character
             }
             else
             {
-                // Small chance of falling ill if hygiene/sleep/immunity are poor
-                float riskPerHour = 0.001f;
-                if (needs.HasPoorHygiene) riskPerHour += 0.012f;
-                if (needs.IsExhausted) riskPerHour += 0.01f;
-                if (needs.MentalWellbeing < 25f) riskPerHour += 0.008f;
+                float riskPerHour = 0.0008f;
+                if (needs.HasPoorHygiene) riskPerHour += 0.011f;
+                if (needs.IsExhausted) riskPerHour += 0.009f;
+                if (needs.Stress >= 85f) riskPerHour += 0.014f;
+                if (needs.MentalWellbeing < 25f) riskPerHour += 0.007f;
+                if (ageYears >= 66) riskPerHour += 0.004f;
 
                 if (rng.Chance(riskPerHour * hours * (1.2f - Immunity / 120f)))
                 {
-                    IllnessType roll = needs.HasPoorHygiene ? IllnessType.FoodPoisoning
-                        : needs.IsExhausted ? IllnessType.Exhaustion
-                        : IllnessType.CommonCold;
+                    IllnessType roll = needs.Stress >= 85f ? IllnessType.ChronicStress
+                        : (needs.HasPoorHygiene ? IllnessType.FoodPoisoning
+                        : (needs.IsExhausted ? IllnessType.Exhaustion : IllnessType.CommonCold));
                     ContractIllness(roll, rng.Range(12, 36) * 60);
                 }
             }

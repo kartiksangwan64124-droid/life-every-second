@@ -24,6 +24,15 @@
                     "initialStateCheck": true
                 },
                 {
+                    "name": "Zoom",
+                    "type": "Value",
+                    "id": "e1a2b3c4-1111-4444-8888-000000000008",
+                    "expectedControlType": "Vector2",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": true
+                },
+                {
                     "name": "Sprint",
                     "type": "Button",
                     "id": "e1a2b3c4-1111-4444-8888-000000000004",
@@ -46,27 +55,74 @@
                     "type": "Button",
                     "id": "e1a2b3c4-1111-4444-8888-000000000007",
                     "expectedControlType": "Button"
+                },
+                {
+                    "name": "Phone",
+                    "type": "Button",
+                    "id": "e1a2b3c4-1111-4444-8888-000000000009",
+                    "expectedControlType": "Button"
+                },
+                {
+                    "name": "Inventory",
+                    "type": "Button",
+                    "id": "e1a2b3c4-1111-4444-8888-000000000010",
+                    "expectedControlType": "Button"
+                },
+                {
+                    "name": "Relationships",
+                    "type": "Button",
+                    "id": "e1a2b3c4-1111-4444-8888-000000000011",
+                    "expectedControlType": "Button"
+                },
+                {
+                    "name": "Map",
+                    "type": "Button",
+                    "id": "e1a2b3c4-1111-4444-8888-000000000012",
+                    "expectedControlType": "Button"
+                },
+                {
+                    "name": "Career",
+                    "type": "Button",
+                    "id": "e1a2b3c4-1111-4444-8888-000000000013",
+                    "expectedControlType": "Button"
+                },
+                {
+                    "name": "Journal",
+                    "type": "Button",
+                    "id": "e1a2b3c4-1111-4444-8888-000000000014",
+                    "expectedControlType": "Button"
                 }
             ],
             "bindings": [
-                {
-                    "name": "WASD",
-                    "id": "b1a2b3c4-0001-0001-0001-000000000001",
-                    "path": "2DVector",
-                    "action": "Move",
-                    "isComposite": true,
-                    "isPartOfComposite": false
-                },
+                { "name": "WASD", "id": "b1a2b3c4-0001-0001-0001-000000000001", "path": "2DVector", "action": "Move", "isComposite": true, "isPartOfComposite": false },
                 { "name": "up", "id": "b1a2b3c4-0001-0001-0001-000000000002", "path": "<Keyboard>/w", "action": "Move", "isComposite": false, "isPartOfComposite": true },
                 { "name": "down", "id": "b1a2b3c4-0001-0001-0001-000000000003", "path": "<Keyboard>/s", "action": "Move", "isComposite": false, "isPartOfComposite": true },
                 { "name": "left", "id": "b1a2b3c4-0001-0001-0001-000000000004", "path": "<Keyboard>/a", "action": "Move", "isComposite": false, "isPartOfComposite": true },
                 { "name": "right", "id": "b1a2b3c4-0001-0001-0001-000000000005", "path": "<Keyboard>/d", "action": "Move", "isComposite": false, "isPartOfComposite": true },
+                { "name": "Arrows", "id": "b1a2b3c4-0001-0001-0001-000000000020", "path": "2DVector", "action": "Move", "isComposite": true, "isPartOfComposite": false },
+                { "name": "up", "id": "b1a2b3c4-0001-0001-0001-000000000021", "path": "<Keyboard>/upArrow", "action": "Move", "isComposite": false, "isPartOfComposite": true },
+                { "name": "down", "id": "b1a2b3c4-0001-0001-0001-000000000022", "path": "<Keyboard>/downArrow", "action": "Move", "isComposite": false, "isPartOfComposite": true },
+                { "name": "left", "id": "b1a2b3c4-0001-0001-0001-000000000023", "path": "<Keyboard>/leftArrow", "action": "Move", "isComposite": false, "isPartOfComposite": true },
+                { "name": "right", "id": "b1a2b3c4-0001-0001-0001-000000000024", "path": "<Keyboard>/rightArrow", "action": "Move", "isComposite": false, "isPartOfComposite": true },
                 { "name": "", "id": "b1a2b3c4-0001-0001-0001-000000000006", "path": "<Gamepad>/leftStick", "action": "Move", "isComposite": false, "isPartOfComposite": false },
                 { "name": "", "id": "b1a2b3c4-0001-0001-0001-000000000007", "path": "<Mouse>/delta", "action": "Look", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "b1a2b3c4-0001-0001-0001-000000000025", "path": "<Gamepad>/rightStick", "action": "Look", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "b1a2b3c4-0001-0001-0001-000000000026", "path": "<Mouse>/scroll", "action": "Zoom", "isComposite": false, "isPartOfComposite": false },
                 { "name": "", "id": "b1a2b3c4-0001-0001-0001-000000000008", "path": "<Keyboard>/leftShift", "action": "Sprint", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "b1a2b3c4-0001-0001-0001-000000000027", "path": "<Gamepad>/leftStickPress", "action": "Sprint", "isComposite": false, "isPartOfComposite": false },
                 { "name": "", "id": "b1a2b3c4-0001-0001-0001-000000000009", "path": "<Keyboard>/space", "action": "Jump", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "b1a2b3c4-0001-0001-0001-000000000028", "path": "<Gamepad>/buttonSouth", "action": "Jump", "isComposite": false, "isPartOfComposite": false },
                 { "name": "", "id": "b1a2b3c4-0001-0001-0001-000000000010", "path": "<Keyboard>/e", "action": "Interact", "isComposite": false, "isPartOfComposite": false },
-                { "name": "", "id": "b1a2b3c4-0001-0001-0001-000000000011", "path": "<Keyboard>/escape", "action": "Pause", "isComposite": false, "isPartOfComposite": false }
+                { "name": "", "id": "b1a2b3c4-0001-0001-0001-000000000029", "path": "<Gamepad>/buttonWest", "action": "Interact", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "b1a2b3c4-0001-0001-0001-000000000011", "path": "<Keyboard>/escape", "action": "Pause", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "b1a2b3c4-0001-0001-0001-000000000030", "path": "<Gamepad>/start", "action": "Pause", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "b1a2b3c4-0001-0001-0001-000000000031", "path": "<Keyboard>/p", "action": "Phone", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "b1a2b3c4-0001-0001-0001-000000000032", "path": "<Gamepad>/dpad/up", "action": "Phone", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "b1a2b3c4-0001-0001-0001-000000000033", "path": "<Keyboard>/i", "action": "Inventory", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "b1a2b3c4-0001-0001-0001-000000000034", "path": "<Keyboard>/r", "action": "Relationships", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "b1a2b3c4-0001-0001-0001-000000000035", "path": "<Keyboard>/m", "action": "Map", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "b1a2b3c4-0001-0001-0001-000000000036", "path": "<Keyboard>/c", "action": "Career", "isComposite": false, "isPartOfComposite": false },
+                { "name": "", "id": "b1a2b3c4-0001-0001-0001-000000000037", "path": "<Keyboard>/j", "action": "Journal", "isComposite": false, "isPartOfComposite": false }
             ]
         }
     ]

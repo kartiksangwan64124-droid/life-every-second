@@ -12,7 +12,9 @@ namespace LifeEverySecond.Simulation.NPC
 
             // 1. Father
             roster.Add(BuildNpc("npc_father", "Rajesh Sharma", 40, "Father (Civil Engineer)", true,
-                NavjeevanLocationId.PlayerHome, NavjeevanLocationId.Workplace, 0.78f, 0.82f, 0.88f, 0.45f, 0.72f,
+                NavjeevanLocationId.PlayerHome, NavjeevanLocationId.Workplace,
+                0.78f, 0.82f, 0.88f, 0.45f, 0.72f,
+                0.55f, 0.80f, 0.90f, 0.78f, 0.22f, 0.62f, 0.48f, 0.40f, 45000f,
                 "Middle-class stable", "Sharma family patriarch", "Ensure his children get a great education",
                 new string[] { "Architecture", "Morning News", "Tea" },
                 new string[] { "Discipline", "Honesty" }, new string[] { "Laziness", "Broken promises" },
@@ -20,7 +22,9 @@ namespace LifeEverySecond.Simulation.NPC
 
             // 2. Mother
             roster.Add(BuildNpc("npc_mother", "Meera Sharma", 37, "Mother (Home Tutor)", true,
-                NavjeevanLocationId.PlayerHome, NavjeevanLocationId.PlayerHome, 0.92f, 0.64f, 0.90f, 0.65f, 0.85f,
+                NavjeevanLocationId.PlayerHome, NavjeevanLocationId.PlayerHome,
+                0.92f, 0.64f, 0.90f, 0.65f, 0.85f,
+                0.68f, 0.72f, 0.92f, 0.94f, 0.10f, 0.70f, 0.72f, 0.28f, 22000f,
                 "Middle-class stable", "Sharma family matriarch", "Keep the family healthy and close",
                 new string[] { "Cooking", "Gardening", "Classical Music" },
                 new string[] { "Kindness", "Cleanliness" }, new string[] { "Disrespect", "Skipping meals" },
@@ -28,7 +32,9 @@ namespace LifeEverySecond.Simulation.NPC
 
             // 3. Sister
             roster.Add(BuildNpc("npc_sister", "Ananya Sharma", 7, "Younger Sister", true,
-                NavjeevanLocationId.PlayerHome, NavjeevanLocationId.School, 0.80f, 0.50f, 0.70f, 0.88f, 0.48f,
+                NavjeevanLocationId.PlayerHome, NavjeevanLocationId.School,
+                0.80f, 0.50f, 0.70f, 0.88f, 0.48f,
+                0.76f, 0.60f, 0.74f, 0.82f, 0.18f, 0.86f, 0.78f, 0.55f, 150f,
                 "Middle-class stable", "Sharma family", "Learn drawing and win school race",
                 new string[] { "Drawing", "Park Swings", "Sweets" },
                 new string[] { "Stories", "Helping with homework" }, new string[] { "Teasing" },
@@ -36,7 +42,9 @@ namespace LifeEverySecond.Simulation.NPC
 
             // 4. Classmate / Neighbour Best Prospect
             roster.Add(BuildNpc("npc_kabir", "Kabir Verma", 10, "Classmate & Neighbour", false,
-                NavjeevanLocationId.ResidentialSouth, NavjeevanLocationId.School, 0.76f, 0.62f, 0.74f, 0.85f, 0.65f,
+                NavjeevanLocationId.ResidentialSouth, NavjeevanLocationId.School,
+                0.76f, 0.62f, 0.74f, 0.85f, 0.65f,
+                0.84f, 0.74f, 0.76f, 0.80f, 0.24f, 0.72f, 0.54f, 0.68f, 220f,
                 "Comfortable", "Verma family next door", "Make the school cricket team",
                 new string[] { "Cricket", "Cycling", "Video Games" },
                 new string[] { "Loyalty", "Sports" }, new string[] { "Snitching", "Insults" },
@@ -44,7 +52,9 @@ namespace LifeEverySecond.Simulation.NPC
 
             // 5. Classmate Scholar
             roster.Add(BuildNpc("npc_riya", "Riya Kapoor", 10, "Classmate", false,
-                NavjeevanLocationId.ResidentialNorth, NavjeevanLocationId.School, 0.68f, 0.88f, 0.86f, 0.52f, 0.75f,
+                NavjeevanLocationId.ResidentialNorth, NavjeevanLocationId.School,
+                0.68f, 0.88f, 0.86f, 0.52f, 0.75f,
+                0.38f, 0.78f, 0.88f, 0.74f, 0.12f, 0.94f, 0.66f, 0.32f, 350f,
                 "Upper-middle class", "Kapoor doctors & teachers", "Top the state science olympiad",
                 new string[] { "Science", "Astronomy", "Reading" },
                 new string[] { "Studying", "Politeness" }, new string[] { "Rudeness", "Cheating" },
@@ -52,7 +62,9 @@ namespace LifeEverySecond.Simulation.NPC
 
             // 6. Classmate Rival/Prankster
             roster.Add(BuildNpc("npc_arjun", "Arjun Patel", 11, "Classmate", false,
-                NavjeevanLocationId.ResidentialSouth, NavjeevanLocationId.School, 0.44f, 0.58f, 0.45f, 0.78f, 0.35f,
+                NavjeevanLocationId.ResidentialSouth, NavjeevanLocationId.School,
+                0.44f, 0.58f, 0.45f, 0.78f, 0.35f,
+                0.82f, 0.72f, 0.42f, 0.40f, 0.62f, 0.58f, 0.45f, 0.88f, 180f,
                 "Working class", "Lives near railway crossing", "Become the most popular kid at school",
                 new string[] { "Pranks", "Kite Flying", "Street Food" },
                 new string[] { "Boldness", "Samosas" }, new string[] { "Being lectured" },
@@ -60,7 +72,9 @@ namespace LifeEverySecond.Simulation.NPC
 
             // 7. Teacher
             roster.Add(BuildNpc("npc_sunita", "Mrs. Sunita Nair", 44, "School Teacher", false,
-                NavjeevanLocationId.ResidentialNorth, NavjeevanLocationId.School, 0.65f, 0.75f, 0.94f, 0.40f, 0.80f,
+                NavjeevanLocationId.ResidentialNorth, NavjeevanLocationId.School,
+                0.65f, 0.75f, 0.94f, 0.40f, 0.80f,
+                0.52f, 0.82f, 0.95f, 0.76f, 0.16f, 0.78f, 0.50f, 0.20f, 28000f,
                 "Stable educator", "Moved from Kerala 15 years ago", "Inspire curious thinkers in Navjeevan",
                 new string[] { "Mathematics", "Debate", "Filter Coffee" },
                 new string[] { "Homework", "Respect" }, new string[] { "Disruption", "Lying" },
@@ -68,7 +82,9 @@ namespace LifeEverySecond.Simulation.NPC
 
             // 8. Shopkeeper
             roster.Add(BuildNpc("npc_harish", "Harish Gupta", 56, "Kirana Shopkeeper", false,
-                NavjeevanLocationId.GroceryShop, NavjeevanLocationId.GroceryShop, 0.84f, 0.68f, 0.72f, 0.74f, 0.78f,
+                NavjeevanLocationId.GroceryShop, NavjeevanLocationId.GroceryShop,
+                0.84f, 0.68f, 0.72f, 0.74f, 0.78f,
+                0.88f, 0.70f, 0.75f, 0.86f, 0.15f, 0.60f, 0.52f, 0.46f, 32000f,
                 "Small business owner", "Runs Gupta Kirana for 30 years", "Keep the neighbourhood well-stocked",
                 new string[] { "Cricket Radio", "Chai", "City Gossip" },
                 new string[] { "Polite kids", "Prompt payment" }, new string[] { "Shoplifting" },
@@ -76,7 +92,9 @@ namespace LifeEverySecond.Simulation.NPC
 
             // 9. Doctor
             roster.Add(BuildNpc("npc_vikram", "Dr. Vikram Malhotra", 39, "Hospital Physician", false,
-                NavjeevanLocationId.ResidentialNorth, NavjeevanLocationId.Hospital, 0.72f, 0.86f, 0.92f, 0.46f, 0.86f,
+                NavjeevanLocationId.ResidentialNorth, NavjeevanLocationId.Hospital,
+                0.72f, 0.86f, 0.92f, 0.46f, 0.86f,
+                0.46f, 0.88f, 0.94f, 0.82f, 0.10f, 0.88f, 0.42f, 0.25f, 65000f,
                 "Affluent professional", "Medical family", "Modernize Navjeevan General Hospital",
                 new string[] { "Public Health", "Jogging", "Chess" },
                 new string[] { "Healthy habits", "Hygiene" }, new string[] { "Neglecting health" },
@@ -84,7 +102,9 @@ namespace LifeEverySecond.Simulation.NPC
 
             // 10. Young Tech Neighbour
             roster.Add(BuildNpc("npc_priya", "Priya Deshmukh", 24, "Software Engineer", false,
-                NavjeevanLocationId.ResidentialNorth, NavjeevanLocationId.Workplace, 0.70f, 0.90f, 0.82f, 0.62f, 0.68f,
+                NavjeevanLocationId.ResidentialNorth, NavjeevanLocationId.Workplace,
+                0.70f, 0.90f, 0.82f, 0.62f, 0.68f,
+                0.44f, 0.78f, 0.84f, 0.76f, 0.14f, 0.92f, 0.60f, 0.62f, 48000f,
                 "Rising earner", "First engineer in her family", "Launch an indie tech startup",
                 new string[] { "Coding", "Startups", "Badminton" },
                 new string[] { "Curiosity", "Tech talk" }, new string[] { "Narrow-mindedness" },
@@ -92,7 +112,9 @@ namespace LifeEverySecond.Simulation.NPC
 
             // 11. Grandmotherly Neighbour
             roster.Add(BuildNpc("npc_kamla", "Kamla Devi", 68, "Retired Elder Neighbour", false,
-                NavjeevanLocationId.ResidentialSouth, NavjeevanLocationId.Park, 0.95f, 0.30f, 0.92f, 0.64f, 0.90f,
+                NavjeevanLocationId.ResidentialSouth, NavjeevanLocationId.Park,
+                0.95f, 0.30f, 0.92f, 0.64f, 0.90f,
+                0.60f, 0.66f, 0.94f, 0.96f, 0.05f, 0.65f, 0.78f, 0.15f, 18000f,
                 "Pensioner", "Lives alone, children abroad", "Share wisdom and warmth with neighbourhood kids",
                 new string[] { "Storytelling", "Sweets", "Morning Walks" },
                 new string[] { "Respectful visits", "Company" }, new string[] { "Loneliness" },
@@ -100,42 +122,88 @@ namespace LifeEverySecond.Simulation.NPC
 
             // 12. Young Colleague / Banker
             roster.Add(BuildNpc("npc_rohan", "Rohan Khanna", 26, "Civic & Finance Officer", false,
-                NavjeevanLocationId.ResidentialNorth, NavjeevanLocationId.Workplace, 0.56f, 0.89f, 0.66f, 0.55f, 0.52f,
+                NavjeevanLocationId.ResidentialNorth, NavjeevanLocationId.Workplace,
+                0.56f, 0.89f, 0.66f, 0.55f, 0.52f,
+                0.78f, 0.85f, 0.64f, 0.52f, 0.34f, 0.68f, 0.44f, 0.76f, 42000f,
                 "Ambitious earner", "Business family", "Climb Navjeevan financial circles",
                 new string[] { "Markets", "Fitness", "Watches" },
                 new string[] { "Ambition", "Punctuality" }, new string[] { "Poor hygiene" },
                 world, RelationshipType.Acquaintance, 35f, 32f, 44f, 15f, relationships, rng));
 
+            // Seed initial realistic NPC-to-NPC bonds
+            relationships.SetNpcPairBond("npc_father", "npc_mother", 92f);
+            relationships.SetNpcPairBond("npc_father", "npc_sister", 86f);
+            relationships.SetNpcPairBond("npc_mother", "npc_sister", 90f);
+            relationships.SetNpcPairBond("npc_kabir", "npc_arjun", 42f);
+            relationships.SetNpcPairBond("npc_kabir", "npc_riya", 62f);
+            relationships.SetNpcPairBond("npc_priya", "npc_rohan", 58f);
+            relationships.SetNpcPairBond("npc_vikram", "npc_sunita", 64f);
+            relationships.SetNpcPairBond("npc_harish", "npc_kamla", 74f);
+
             return roster;
         }
 
+        public static NPCProfile CreateChildNpc(string id, string fullName, WorldSystem world, RelationshipSystem relationships)
+        {
+            var schedule = new List<ScheduleSlot>
+            {
+                new ScheduleSlot { StartHour = 0, EndHour = 7, Location = NavjeevanLocationId.PlayerHome, ActivityLabel = "Sleeping" },
+                new ScheduleSlot { StartHour = 7, EndHour = 13, Location = NavjeevanLocationId.PlayerHome, ActivityLabel = "Playing & Learning at Home" },
+                new ScheduleSlot { StartHour = 13, EndHour = 17, Location = NavjeevanLocationId.Park, ActivityLabel = "Afternoon Playtime" },
+                new ScheduleSlot { StartHour = 17, EndHour = 24, Location = NavjeevanLocationId.PlayerHome, ActivityLabel = "Family Evening & Sleep" }
+            };
+
+            WorldPosition pos = world.GetLocation(NavjeevanLocationId.PlayerHome).EntrancePosition;
+            relationships.EnsureRelationship(id, RelationshipType.Child, 85f, 95f, 70f, 80f, 85f);
+
+            return new NPCProfile
+            {
+                Id = id,
+                FullName = fullName,
+                AgeYears = 0,
+                RoleLabel = "Your Child",
+                IsFamily = true,
+                HomeLocation = NavjeevanLocationId.PlayerHome,
+                PrimaryDayLocation = NavjeevanLocationId.PlayerHome,
+                Personality = new PersonalityProfile
+                {
+                    Warmth = 0.88f, Ambition = 0.60f, Integrity = 0.80f, Humor = 0.82f, Patience = 0.58f,
+                    Extraversion = 0.72f, Confidence = 0.62f, Honesty = 0.82f, Kindness = 0.88f,
+                    Aggression = 0.12f, Curiosity = 0.90f, EmotionalSensitivity = 0.75f, RiskTolerance = 0.48f,
+                    FinancialCondition = "Dependent", FamilyBackground = "Raised in Navjeevan City",
+                    PersonalGoal = "Grow up happy and curious",
+                    Interests = new List<string> { "Stories", "Games", "Drawing" },
+                    Likes = new List<string> { "Family time", "Sweets" },
+                    Dislikes = new List<string> { "Loud arguments" }
+                },
+                DailySchedule = schedule,
+                Emotion = EmotionalState.Happy,
+                CurrentLocation = NavjeevanLocationId.PlayerHome,
+                Position = pos,
+                CurrentActivity = "Playing at Home",
+                Tier = NPCSimulationTier.Full,
+                LastAutonomousChatDay = -1,
+                LastAutonomousLifeTickDay = -1,
+                WalletINR = 0f,
+                Energy = 92f,
+                Stress = 5f,
+                CurrentGoalProgress = 10f,
+                PartnerNpcId = string.Empty,
+                RecentConversationLines = new List<string>()
+            };
+        }
+
         private static NPCProfile BuildNpc(
-            string id,
-            string name,
-            int age,
-            string role,
-            bool isFamily,
-            NavjeevanLocationId home,
-            NavjeevanLocationId dayLoc,
-            float warmth,
-            float ambition,
-            float integrity,
-            float humor,
-            float patience,
-            string fin,
-            string bg,
-            string goal,
-            string[] interests,
-            string[] likes,
-            string[] dislikes,
-            WorldSystem world,
-            RelationshipType relType,
-            float trust,
-            float affection,
-            float respect,
-            float fam,
-            RelationshipSystem relationships,
-            DeterministicRng rng)
+            string id, string name, int age, string role, bool isFamily,
+            NavjeevanLocationId home, NavjeevanLocationId dayLoc,
+            float warmth, float ambition, float integrity, float humor, float patience,
+            float extraversion, float confidence, float honesty, float kindness,
+            float aggression, float curiosity, float emoSensitivity, float riskTolerance,
+            float walletInr, string fin, string bg, string goal,
+            string[] interests, string[] likes, string[] dislikes,
+            WorldSystem world, RelationshipType relType,
+            float trust, float affection, float respect, float fam,
+            RelationshipSystem relationships, DeterministicRng rng)
         {
             var schedule = new List<ScheduleSlot>
             {
@@ -169,6 +237,14 @@ namespace LifeEverySecond.Simulation.NPC
                     Integrity = integrity,
                     Humor = humor,
                     Patience = patience,
+                    Extraversion = extraversion,
+                    Confidence = confidence,
+                    Honesty = honesty,
+                    Kindness = kindness,
+                    Aggression = aggression,
+                    Curiosity = curiosity,
+                    EmotionalSensitivity = emoSensitivity,
+                    RiskTolerance = riskTolerance,
                     FinancialCondition = fin,
                     FamilyBackground = bg,
                     PersonalGoal = goal,
@@ -182,7 +258,14 @@ namespace LifeEverySecond.Simulation.NPC
                 Position = startPos,
                 CurrentActivity = "Morning Routine",
                 Tier = NPCSimulationTier.Full,
-                LastAutonomousChatDay = -1
+                LastAutonomousChatDay = -1,
+                LastAutonomousLifeTickDay = -1,
+                WalletINR = walletInr,
+                Energy = 85f,
+                Stress = 18f,
+                CurrentGoalProgress = 25f,
+                PartnerNpcId = id == "npc_father" ? "npc_mother" : (id == "npc_mother" ? "npc_father" : string.Empty),
+                RecentConversationLines = new List<string>()
             };
         }
     }

@@ -17,6 +17,7 @@ namespace LifeEverySecond.Unity.Player
         private float _yaw = 0f;
         private float _pitch = 18f;
         private InputAction _lookAction;
+        private InputAction _gamepadLookAction;
         private InputAction _scrollAction;
         private bool _orbitEnabled;
         private bool _cursorLockedMode;
@@ -56,21 +57,31 @@ namespace LifeEverySecond.Unity.Player
         private void Awake()
         {
             _lookAction = new InputAction("Look", InputActionType.Value, "<Mouse>/delta");
+            _gamepadLookAction = new InputAction("GamepadLook", InputActionType.Value, "<Gamepad>/rightStick");
             _scrollAction = new InputAction("Zoom", InputActionType.Value, "<Mouse>/scroll");
         }
 
         private void OnEnable()
         {
             if (_lookAction != null) _lookAction.Enable();
+            if (_gamepadLookAction != null) _gamepadLookAction.Enable();
             if (_scrollAction != null) _scrollAction.Enable();
         }
 
         private void OnDisable()
         {
             if (_lookAction != null) _lookAction.Disable();
+            if (_gamepadLookAction != null) _gamepadLookAction.Disable();
             if (_scrollAction != null) _scrollAction.Disable();
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+        }
+
+        private void OnDestroy()
+        {
+            if (_lookAction != null) _lookAction.Dispose();
+            if (_gamepadLookAction != null) _gamepadLookAction.Dispose();
+            if (_scrollAction != null) _scrollAction.Dispose();
         }
 
         public void AddVirtualLookDelta(Vector2 delta)
@@ -98,6 +109,13 @@ namespace LifeEverySecond.Unity.Player
                     _pitch = Mathf.Clamp(_pitch - look.y * mouseSensitivity, minPitch, maxPitch);
                 }
 
+                Vector2 gpLook = _gamepadLookAction.ReadValue<Vector2>();
+                if (gpLook.sqrMagnitude > 0.04f)
+                {
+                    _yaw += gpLook.x * 110f * Time.deltaTime;
+                    _pitch = Mathf.Clamp(_pitch - gpLook.y * 85f * Time.deltaTime, minPitch, maxPitch);
+                }
+
                 Vector2 scroll = _scrollAction.ReadValue<Vector2>();
                 if (Mathf.Abs(scroll.y) > 0.01f)
                 {
@@ -109,7 +127,6 @@ namespace LifeEverySecond.Unity.Player
             Quaternion rot = Quaternion.Euler(_pitch, _yaw, 0f);
             Vector3 desiredPos = pivot - (rot * Vector3.forward) * distance;
 
-            // Prevent clipping through walls
             RaycastHit hit;
             Vector3 dir = desiredPos - pivot;
             if (Physics.SphereCast(pivot, 0.22f, dir.normalized, out hit, distance, collisionMask, QueryTriggerInteraction.Ignore))

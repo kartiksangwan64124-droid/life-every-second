@@ -15,6 +15,22 @@ namespace LifeEverySecond.Simulation.World
         ResidentialSouth = 8
     }
 
+    public enum WeatherType
+    {
+        Clear = 0,
+        SunnyHeat = 1,
+        LightRain = 2,
+        MonsoonStorm = 3,
+        WinterFog = 4
+    }
+
+    public enum VehicleType
+    {
+        None = 0,
+        Bicycle = 1,
+        Scooter = 2
+    }
+
     [Serializable]
     public struct WorldPosition
     {
@@ -53,8 +69,11 @@ namespace LifeEverySecond.Simulation.World
     public sealed class WorldLocationInfo
     {
         public NavjeevanLocationId Id;
+        public string CustomKey;
         public string DisplayName;
         public string Category;
+        public string Description;
+        public bool IsEnterable;
         public WorldPosition EntrancePosition;
         public WorldPosition InteriorCenter;
     }

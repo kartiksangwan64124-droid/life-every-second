@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
+using LifeEverySecond.Unity.Config;
 using LifeEverySecond.Unity.NPC;
 using LifeEverySecond.Unity.Player;
 using LifeEverySecond.Unity.UI;
@@ -13,42 +14,45 @@ namespace LifeEverySecond.Unity.Core
     {
         private void Awake()
         {
-            // Ensure EventSystem with Unity Input System UI module
-            if (FindFirstObjectByType<EventSystem>() == null)
+            if (FindAnyObjectByType<EventSystem>() == null)
             {
                 var esObj = new GameObject("EventSystem");
                 esObj.AddComponent<EventSystem>();
                 esObj.AddComponent<InputSystemUIInputModule>();
             }
 
-            // Ensure GameManager
-            var gm = FindFirstObjectByType<GameManager>();
+            var gm = FindAnyObjectByType<GameManager>();
             if (gm == null)
             {
                 var gmObj = new GameObject("GameManager");
                 gm = gmObj.AddComponent<GameManager>();
             }
+            if (gm.configAsset == null)
+            {
+                gm.configAsset = Resources.Load<LifeGameConfigSO>("Config/LifeGameConfig");
+            }
 
-            // Ensure DayNightCycleController
-            var dnc = FindFirstObjectByType<DayNightCycleController>();
+            var dnc = FindAnyObjectByType<DayNightCycleController>();
             if (dnc == null)
             {
                 var dncObj = new GameObject("DayNightCycle");
                 dnc = dncObj.AddComponent<DayNightCycleController>();
             }
 
-            // Ensure NavjeevanNeighborhoodBuilder
-            var wb = FindFirstObjectByType<NavjeevanNeighborhoodBuilder>();
+            var wb = FindAnyObjectByType<NavjeevanNeighborhoodBuilder>();
             if (wb == null)
             {
                 var wbObj = new GameObject("NavjeevanNeighborhoodBuilder");
                 wb = wbObj.AddComponent<NavjeevanNeighborhoodBuilder>();
             }
+            if (wb.visualCatalog == null)
+            {
+                wb.visualCatalog = Resources.Load<VisualThemeCatalogSO>("Config/VisualThemeCatalog");
+            }
             wb.dayNightController = dnc;
             gm.worldBuilder = wb;
 
-            // Ensure NPCSimulationDirector
-            var npcDir = FindFirstObjectByType<NPCSimulationDirector>();
+            var npcDir = FindAnyObjectByType<NPCSimulationDirector>();
             if (npcDir == null)
             {
                 var dirObj = new GameObject("NPCSimulationDirector");
@@ -56,7 +60,6 @@ namespace LifeEverySecond.Unity.Core
             }
             gm.npcDirector = npcDir;
 
-            // Ensure Camera
             var mainCam = Camera.main;
             if (mainCam == null)
             {
@@ -69,12 +72,11 @@ namespace LifeEverySecond.Unity.Core
             if (tpc == null) tpc = mainCam.gameObject.AddComponent<ThirdPersonCameraController>();
             gm.cameraController = tpc;
 
-            // Ensure PlayerController & Interactor
-            var pc = FindFirstObjectByType<PlayerController>();
+            var pc = FindAnyObjectByType<PlayerController>();
             if (pc == null)
             {
                 var pObj = new GameObject("PlayerCharacter");
-                pObj.transform.position = new Vector3(-28f, 0.1f, -15.8f);
+                pObj.transform.position = new Vector3(-28f, 0.1f, -15.5f);
                 pc = pObj.AddComponent<PlayerController>();
             }
             pc.cameraTransform = mainCam.transform;
@@ -85,8 +87,7 @@ namespace LifeEverySecond.Unity.Core
             if (interactor == null) interactor = pc.gameObject.AddComponent<PlayerInteractor>();
             interactor.playerController = pc;
 
-            // Ensure UIManager
-            var ui = FindFirstObjectByType<UIManager>();
+            var ui = FindAnyObjectByType<UIManager>();
             if (ui == null)
             {
                 var uiObj = new GameObject("UIManager");

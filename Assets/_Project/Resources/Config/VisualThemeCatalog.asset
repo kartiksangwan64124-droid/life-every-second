@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0169ef72ad2bd414db85e3be6e91ffed, type: 3}
+  m_Name: VisualThemeCatalog
+  m_EditorClassIdentifier: LifeEverySecond.Unity::LifeEverySecond.Unity.Config.VisualThemeCatalogSO
+  playerPrefabOverride: {fileID: 0}
+  npcPrefabOverride: {fileID: 0}
+  roadMaterial: {fileID: 0}
+  footpathMaterial: {fileID: 0}
+  grassMaterial: {fileID: 0}
+  homeWallMaterial: {fileID: 0}
+  schoolWallMaterial: {fileID: 0}
+  hospitalWallMaterial: {fileID: 0}
+  shopWallMaterial: {fileID: 0}
+  workplaceWallMaterial: {fileID: 0}

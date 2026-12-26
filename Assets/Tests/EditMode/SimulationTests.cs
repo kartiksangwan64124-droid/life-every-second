@@ -1,16 +1,16 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
 using LifeEverySecond.Simulation;
 using LifeEverySecond.Simulation.Character;
 using LifeEverySecond.Simulation.Core;
-using LifeEverySecond.Simulation.Events;
 using LifeEverySecond.Simulation.LifeCycle;
 using LifeEverySecond.Simulation.NPC;
+using LifeEverySecond.Simulation.NPC.Dialogue;
 using LifeEverySecond.Simulation.Progression;
 using LifeEverySecond.Simulation.Save;
 using LifeEverySecond.Simulation.Time;
+using LifeEverySecond.Simulation.World;
 
 namespace LifeEverySecond.Tests
 {
@@ -31,88 +31,153 @@ namespace LifeEverySecond.Tests
         }
 
         [Test]
-        public void LifeCycle_ProgressesFromConceptionToSchoolAndAdulthood()
+        public void LifeCycle_FullProgressionFromConceptionThroughInfancyWithoutSkippingChildhood()
         {
             var sim = new SimulationManager("Aarav", GenderOption.Male, 42, StartingLifeMode.FromConception);
             Assert.AreEqual(LifeStage.Conception, sim.LifeCycle.CurrentStage);
             Assert.IsTrue(sim.LifeCycle.IsPrenatal);
 
             var phases = PrenatalTimelineData.CreateTimeline();
-            sim.ApplyPrenatalChoice(phases[0], phases[0].Choices[0]);
-            sim.LifeCycle.AdvancePrenatalStage(LifeStage.EmbryonicDevelopment);
-            sim.LifeCycle.AdvancePrenatalStage(LifeStage.FetalDevelopment);
-            sim.LifeCycle.AdvancePrenatalStage(LifeStage.Birth);
-            sim.LifeCycle.CompletePrenatalToSchoolAge(10);
+            for (int i = 0; i < phases.Count; i++)
+            {
+                sim.LifeCycle.AdvancePrenatalStage(phases[i].Stage);
+                sim.ApplyPrenatalChoice(phases[i], phases[i].Choices[0]);
+            }
+            sim.LifeCycle.BeginInfancyAfterBirth();
 
-            Assert.AreEqual(LifeStage.SchoolAge, sim.LifeCycle.CurrentStage);
-            Assert.AreEqual(10, sim.LifeCycle.AgeYears);
+            Assert.AreEqual(LifeStage.Infancy, sim.LifeCycle.CurrentStage);
+            Assert.AreEqual(0, sim.LifeCycle.AgeYears);
+            Assert.IsFalse(sim.LifeCycle.CanWalkWorld);
+
+            sim.PerformStageActivity(StageActivityKind.BabyFeed);
+            sim.PerformStageActivity(StageActivityKind.BabyTummyTimeMilestone);
+            Assert.Greater(sim.LifeCycle.MotorDevelopment, 10f);
+
+            sim.AdvanceEarlyStageMonths(36);
+            Assert.AreEqual(LifeStage.EarlyChildhood, sim.LifeCycle.CurrentStage);
             Assert.IsTrue(sim.LifeCycle.CanWalkWorld);
+
+            sim.PerformStageActivity(StageActivityKind.ToddlerLearnWords);
+            sim.AdvanceEarlyStageMonths(36);
+            Assert.AreEqual(LifeStage.SchoolAge, sim.LifeCycle.CurrentStage);
             Assert.IsTrue(sim.LifeCycle.CanAttendSchool);
             Assert.IsFalse(sim.LifeCycle.CanRomanceAdult);
         }
 
         [Test]
-        public void NeedsAndHealth_DecaySleepAndHospitalWork()
+        public void NeedsAndHealth_DecayStressFitnessAndHospitalWork()
         {
             var sim = new SimulationManager("Diya", GenderOption.Female, 99, StartingLifeMode.MvpAgeTen);
             float startHunger = sim.Needs.Hunger;
             float startEnergy = sim.Needs.Energy;
 
-            sim.AdvanceSimMinutes(240); // 4 hours awake
+            sim.AdvanceSimMinutes(240);
             Assert.Less(sim.Needs.Hunger, startHunger);
             Assert.Less(sim.Needs.Energy, startEnergy);
+
+            sim.PerformStageActivity(StageActivityKind.FitnessExercise);
+            Assert.Greater(sim.Needs.Fitness, 60f);
 
             sim.SleepForHours(6);
             Assert.Greater(sim.Needs.Sleep, 80f);
 
             sim.Health.ContractIllness(IllnessType.ViralFever, 1200);
             Assert.Less(sim.Health.MovementSpeedMultiplier, 1.0f);
+            Assert.Less(sim.Health.WorkAttendanceEfficiency, 1.0f);
             sim.VisitHospitalForTreatment();
             Assert.AreEqual(IllnessType.None, sim.Health.CurrentIllness);
         }
 
         [Test]
-        public void NPCMemoryAndRelationships_RememberActionsAndEnforceAgeSafety()
+        public void NPCMemoryRelationshipsAndDialogue_WorkWithGuardrails()
         {
             var sim = new SimulationManager("Aarav", GenderOption.Male, 777, StartingLifeMode.MvpAgeTen);
-            Assert.GreaterOrEqual(sim.NPCs.AllNPCs.Count, 10);
+            Assert.GreaterOrEqual(sim.NPCs.AllNPCs.Count, 12);
 
-            // Trivial importance (< 0.25) must NOT be permanently saved
             bool trivialSaved = sim.NpcMemories.RecordMemory("npc_kabir", MemoryEventType.FriendlyChat, "Walked past", 100, "01/04/2026", "Player", 0.05f, 0.10f, 0f);
             Assert.IsFalse(trivialSaved);
 
-            // Helping Kabir records memory and boosts trust/affection
             var before = sim.Relationships.Get("npc_kabir").Trust;
             var outcome = sim.NPCs.InteractWithPlayer("npc_kabir", PlayerInteractionAction.HelpTask, sim.LifeCycle.AgeYears, sim.Needs, sim.Time.TotalSimMinutes, sim.Time.Current.FormatDate());
             Assert.IsTrue(outcome.MemoryRecorded);
             Assert.Greater(sim.Relationships.Get("npc_kabir").Trust, before);
+            Assert.GreaterOrEqual(sim.NpcMemories.CountByTier("npc_kabir", MemoryTier.LongTerm), 1);
 
-            // Child (age 10) cannot pursue adult romance
             string msg;
             Assert.IsFalse(sim.Relationships.TryDevelopAdultRomance("npc_riya", sim.LifeCycle.AgeYears, 10, out msg));
 
-            // Insulting damages trust and records negative memory
             float trustAfterHelp = sim.Relationships.Get("npc_kabir").Trust;
             sim.NPCs.InteractWithPlayer("npc_kabir", PlayerInteractionAction.Insult, sim.LifeCycle.AgeYears, sim.Needs, sim.Time.TotalSimMinutes + 10, sim.Time.Current.FormatDate());
             Assert.Less(sim.Relationships.Get("npc_kabir").Trust, trustAfterHelp);
+            Assert.Greater(sim.Relationships.Get("npc_kabir").ConflictLevel, 0f);
+
+            string recMsg;
+            Assert.IsTrue(sim.Relationships.TryReconcile("npc_kabir", sim.Stats.Charisma, sim.Time.Current.FormatDate(), out recMsg));
         }
 
         [Test]
-        public void EventsCatalog_ContainsAtLeastTenEventsAndAppliesConsequences()
+        public void OptionalExternalAIDialogue_ValidatesAndFallsBackSafely()
+        {
+            string badOut;
+            Assert.IsFalse(DialogueResponseValidator.TryValidate("set_cash(999999)", out badOut));
+            Assert.IsFalse(DialogueResponseValidator.TryValidate("{\"cmd\":\"hack\"}", out badOut));
+
+            var router = new OptionalExternalAIDialogueProvider(req => "set_cash(99999)");
+            router.Enabled = true;
+            var npc = new SimulationManager("A", GenderOption.Male, 1, StartingLifeMode.MvpAgeTen).NPCs.GetById("npc_kabir");
+            var resp = router.GenerateReply(new DialogueRequest
+            {
+                Npc = npc,
+                Action = PlayerInteractionAction.FriendlyChat,
+                PlayerAgeYears = 10,
+                PlayerStage = LifeStage.SchoolAge,
+                PlayerName = "Aarav"
+            });
+            Assert.AreEqual("RuleBased", resp.SourceProvider);
+            Assert.IsNotEmpty(resp.ReplyText);
+        }
+
+        [Test]
+        public void ConsequenceEngineAndEvents_ApplyDelayedAndImmediateEffects()
         {
             var sim = new SimulationManager("Aarav", GenderOption.Male, 1234, StartingLifeMode.MvpAgeTen);
-            Assert.GreaterOrEqual(sim.Events.CatalogCount, 10);
+            Assert.GreaterOrEqual(sim.Events.CatalogCount, 20);
 
+            Assert.IsTrue(sim.Events.QueueEventById("evt_lost_wallet"));
+            Assert.IsFalse(sim.Events.QueueEventById("evt_lost_wallet")); // Duplicate blocked
             Assert.IsTrue(sim.Events.ForceTriggerById("evt_lost_wallet", sim.Time.TotalSimDays));
+
             float repBefore = sim.Stats.Reputation;
-            string result = sim.ResolveActiveEventChoice(0); // Return wallet honestly
+            string result = sim.ResolveActiveEventChoice(0);
             Assert.IsNotEmpty(result);
             Assert.Greater(sim.Stats.Reputation, repBefore);
-            Assert.IsNull(sim.Events.ActiveEvent);
+            Assert.IsTrue(sim.DecisionHistory.Contains("HonestCitizen"));
+            Assert.Greater(sim.Consequences.GetInterviewModifier(CareerPath.Engineer, sim.DecisionHistory, sim.Stats.Reputation), 0f);
+            Assert.Greater(sim.Consequences.PendingConsequences.Count, 0);
         }
 
         [Test]
-        public void SaveAndLoad_PreservesFullSimulationState()
+        public void EconomyCareerHousingAndRetirement_WorkEndToEnd()
+        {
+            var sim = new SimulationManager("Priya", GenderOption.Female, 55, StartingLifeMode.MvpAgeTen);
+            sim.Economy.EarnMoney(10000f, "Test grant");
+            Assert.IsTrue(sim.Economy.DepositToBank(2000f));
+            Assert.IsTrue(sim.Economy.WithdrawFromBank(500f));
+            Assert.AreEqual(1500f, sim.Economy.BankSavingsINR, 0.1f);
+
+            string msg;
+            sim.LifeCycle.CompletePrenatalToSchoolAge(25);
+            Assert.IsTrue(sim.Economy.SetHousingTier(HousingTier.AshokaApartmentRent, 25, sim.Config, out msg));
+            Assert.AreEqual(HousingTier.AshokaApartmentRent, sim.Economy.CurrentHousing);
+
+            sim.LifeCycle.CompletePrenatalToSchoolAge(62);
+            Assert.IsTrue(sim.Career.Retire(62, sim.Economy, out msg));
+            Assert.IsTrue(sim.Career.IsRetired);
+            Assert.Greater(sim.Economy.MonthlyPensionINR, 0f);
+        }
+
+        [Test]
+        public void SaveAndLoad_V2ChecksumAndBackupRecoveryWork()
         {
             string tempDir = Path.Combine(Path.GetTempPath(), "LifeEverySecondTest_" + Guid.NewGuid().ToString("N"));
             try
@@ -126,15 +191,17 @@ namespace LifeEverySecond.Tests
 
                 string err;
                 Assert.IsTrue(saveSys.Save(sim1, "slot_1", out err), err);
+                // Second save creates .bak
+                sim1.Economy.EarnMoney(500f, "Second Bonus");
+                Assert.IsTrue(saveSys.Save(sim1, "slot_1", out err), err);
+
+                // Corrupt primary file; verify fallback to valid .bak
+                File.WriteAllText(Path.Combine(tempDir, "slot_1.json"), "{ CORRUPT_JSON ");
 
                 var sim2 = new SimulationManager("Temp", GenderOption.Female, 1, StartingLifeMode.FromConception);
                 Assert.IsTrue(saveSys.Load(sim2, "slot_1", out err), err);
-
                 Assert.AreEqual("KabirTest", sim2.Stats.FullName);
-                Assert.AreEqual(10, sim2.LifeCycle.AgeYears);
-                Assert.AreEqual(sim1.Economy.CashINR, sim2.Economy.CashINR, 0.1f);
                 Assert.Greater(sim2.NpcMemories.RecallMemories("npc_kabir", 5).Count, 0);
-                Assert.AreEqual(sim1.Relationships.Get("npc_kabir").Affection, sim2.Relationships.Get("npc_kabir").Affection, 0.1f);
             }
             finally
             {

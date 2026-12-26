@@ -30,6 +30,17 @@ namespace LifeEverySecond.Simulation.Core
         public float FullSimulationRadiusMeters = 35f;
         public float SimplifiedSimulationRadiusMeters = 90f;
 
+        /// <summary>Configurable physiological & psychological balance rates.</summary>
+        public float NeedDrainMultiplier = 1.0f;
+        public float StressGainMultiplier = 1.0f;
+        public float FitnessDecayPerDay = 0.35f;
+
+        /// <summary>Economy & lifecycle balance settings.</summary>
+        public float BaseApartmentRentINR = 6500f;
+        public float BaseVillaPurchaseINR = 280000f;
+        public float CollegeTuitionPerYearINR = 14000f;
+        public int RetirementAgeYears = 62;
+
         public static SimulationConfig CreateDefault()
         {
             return new SimulationConfig();

@@ -11,6 +11,16 @@ namespace LifeEverySecond.Simulation.Character
         NonBinary = 2
     }
 
+    public enum AcademicStream
+    {
+        None = 0,
+        ScienceSTEM = 1,
+        BiologyMedical = 2,
+        CommerceFinance = 3,
+        ArtsHumanities = 4,
+        VocationalTech = 5
+    }
+
     public sealed class CharacterStatsSystem
     {
         public string FullName { get; set; }
@@ -26,6 +36,11 @@ namespace LifeEverySecond.Simulation.Character
         public float EmotionalResilience { get; private set; }
         public float Reputation { get; private set; }
 
+        public string PrimaryHobby { get; set; }
+        public string LifeAspiration { get; set; }
+        public AcademicStream ChosenStream { get; set; }
+        public int LegacyPoints { get; private set; }
+
         public CharacterStatsSystem(string fullName, GenderOption gender, int seed, DeterministicRng rng)
         {
             FullName = string.IsNullOrEmpty(fullName) ? "Aarav Sharma" : fullName;
@@ -40,6 +55,11 @@ namespace LifeEverySecond.Simulation.Character
             Strength = rng.Range(42, 66);
             EmotionalResilience = rng.Range(42, 68);
             Reputation = 50f;
+
+            PrimaryHobby = "Undecided";
+            LifeAspiration = "Build a meaningful life in Navjeevan City";
+            ChosenStream = AcademicStream.None;
+            LegacyPoints = 0;
         }
 
         public void ModifyIntelligence(float delta) { Intelligence = Clamp(Intelligence + delta); }
@@ -49,6 +69,7 @@ namespace LifeEverySecond.Simulation.Character
         public void ModifyStrength(float delta) { Strength = Clamp(Strength + delta); }
         public void ModifyEmotionalResilience(float delta) { EmotionalResilience = Clamp(EmotionalResilience + delta); }
         public void ModifyReputation(float delta) { Reputation = Clamp(Reputation + delta); }
+        public void AddLegacyPoints(int delta) { LegacyPoints = Math.Max(0, LegacyPoints + delta); }
 
         private static float Clamp(float v)
         {
@@ -71,6 +92,10 @@ namespace LifeEverySecond.Simulation.Character
             d["strength"] = Strength;
             d["emotionalResilience"] = EmotionalResilience;
             d["reputation"] = Reputation;
+            d["hobby"] = PrimaryHobby;
+            d["aspiration"] = LifeAspiration;
+            d["stream"] = (int)ChosenStream;
+            d["legacy"] = LegacyPoints;
             return d;
         }
 
@@ -88,6 +113,10 @@ namespace LifeEverySecond.Simulation.Character
             Strength = JsonCodec.GetFloat(d, "strength", 50f);
             EmotionalResilience = JsonCodec.GetFloat(d, "emotionalResilience", 50f);
             Reputation = JsonCodec.GetFloat(d, "reputation", 50f);
+            PrimaryHobby = JsonCodec.GetString(d, "hobby", "Undecided");
+            LifeAspiration = JsonCodec.GetString(d, "aspiration", "Build a meaningful life in Navjeevan City");
+            ChosenStream = (AcademicStream)JsonCodec.GetInt(d, "stream", 0);
+            LegacyPoints = JsonCodec.GetInt(d, "legacy", 0);
         }
     }
 }
