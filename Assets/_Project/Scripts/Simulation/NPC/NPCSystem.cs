@@ -219,6 +219,11 @@ namespace LifeEverySecond.Simulation.NPC
                     npc.CurrentActivity = slot.ActivityLabel;
 
                     WorldPosition target = _world.GetLocation(slot.Location).EntrancePosition;
+                    // Per-NPC deterministic radial spacing prevents NPCs from stacking on one coordinate
+                    double angle = (i * 2.39996323) % (Math.PI * 2.0);
+                    float ringRadius = 1.6f + (i % 4) * 0.75f;
+                    target.X += (float)(Math.Cos(angle) * ringRadius);
+                    target.Z += (float)(Math.Sin(angle) * ringRadius);
                     if (npc.Tier == NPCSimulationTier.Statistical)
                     {
                         if (scheduleChanged) npc.Position = target;

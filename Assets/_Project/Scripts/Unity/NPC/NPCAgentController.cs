@@ -21,14 +21,35 @@ namespace LifeEverySecond.Unity.NPC
         private Vector3 _lastPos;
         private float _greetingCheckTimer = 1.2f;
         private float _greetingCooldown = 0f;
+        private float _stuckTimer = 0f;
+        private float _separationTimer = 0.25f;
+        private Vector3 _lastCheckPos;
+        private bool _wasAgentEnabled;
+
+        private static readonly System.Collections.Generic.List<NPCAgentController> _activeAgents = new System.Collections.Generic.List<NPCAgentController>();
 
         private void Awake()
         {
             _agent = GetComponent<NavMeshAgent>();
             _agent.speed = 2.9f;
-            _agent.stoppingDistance = 1.6f;
-            _agent.radius = 0.35f;
-            _agent.height = 1.6f;
+            _agent.angularSpeed = 240f;
+            _agent.acceleration = 10f;
+            _agent.stoppingDistance = 1.0f;
+            _agent.radius = 0.48f;
+            _agent.height = 1.65f;
+            _agent.autoBraking = true;
+            _agent.autoRepath = true;
+            _agent.obstacleAvoidanceType = ObstacleAvoidanceType.HighQualityObstacleAvoidance;
+        }
+
+        private void OnEnable()
+        {
+            if (!_activeAgents.Contains(this)) _activeAgents.Add(this);
+        }
+
+        private void OnDisable()
+        {
+            _activeAgents.Remove(this);
         }
 
         public void Initialize(NPCProfile profile)
@@ -36,8 +57,20 @@ namespace LifeEverySecond.Unity.NPC
             _cachedProfile = profile;
             npcId = profile.Id;
             gameObject.name = "NPC_" + profile.FullName.Replace(" ", "");
-            transform.position = new Vector3(profile.Position.X, 0f, profile.Position.Z);
-            _lastPos = transform.position;
+
+            // Unique avoidance priority prevents equal-priority head-on deadlocks
+            int prio = 20 + (Mathf.Abs(profile.Id.GetHashCode()) % 60);
+            if (_agent != null) _agent.avoidancePriority = prio;
+
+            Vector3 spawnPos = new Vector3(profile.Position.X, 0f, profile.Position.Z);
+            NavMeshHit navHit;
+            if (NavMesh.SamplePosition(spawnPos, out navHit, 4.0f, NavMesh.AllAreas))
+            {
+                spawnPos = navHit.position;
+            }
+            transform.position = spawnPos;
+            _lastPos = spawnPos;
+            _lastCheckPos = spawnPos;
 
             EnsureVisual(profile);
         }
@@ -109,16 +142,89 @@ namespace LifeEverySecond.Unity.NPC
 
             if (_cachedProfile.Tier == NPCSimulationTier.Full)
             {
-                if (!_agent.enabled) _agent.enabled = true;
-                if (_agent.isOnNavMesh && Vector3.Distance(transform.position, simTarget) > 1.2f)
+                if (!_agent.enabled)
                 {
-                    _agent.SetDestination(simTarget);
+                    _agent.enabled = true;
+                    NavMeshHit warpHit;
+                    if (NavMesh.SamplePosition(transform.position, out warpHit, 4.0f, NavMesh.AllAreas))
+                    {
+                        _agent.Warp(warpHit.position);
+                    }
+                    _wasAgentEnabled = true;
+                }
+                if (_agent.isOnNavMesh)
+                {
+                    if (Vector3.Distance(transform.position, simTarget) > 1.2f)
+                    {
+                        _agent.SetDestination(simTarget);
+                    }
+
+                    // Stuck detection & recovery: if NPC wants to move but barely moved for 2.2s, nudge sideways & repath
+                    if (_agent.hasPath && _agent.remainingDistance > 1.6f)
+                    {
+                        if (Vector3.Distance(transform.position, _lastCheckPos) < 0.12f)
+                        {
+                            _stuckTimer += Time.deltaTime;
+                            if (_stuckTimer >= 2.2f)
+                            {
+                                _stuckTimer = 0f;
+                                Vector3 nudge = Quaternion.Euler(0f, Random.Range(70f, 110f), 0f) * transform.forward * 1.4f;
+                                NavMeshHit recHit;
+                                if (NavMesh.SamplePosition(transform.position + nudge, out recHit, 2.5f, NavMesh.AllAreas))
+                                {
+                                    _agent.SetDestination(recHit.position);
+                                }
+                                else
+                                {
+                                    _agent.ResetPath();
+                                }
+                            }
+                        }
+                        else
+                        {
+                            _stuckTimer = 0f;
+                            _lastCheckPos = transform.position;
+                        }
+                    }
+                    else
+                    {
+                        _stuckTimer = 0f;
+                    }
                 }
             }
             else
             {
                 if (_agent.enabled) _agent.enabled = false;
+                _wasAgentEnabled = false;
                 transform.position = Vector3.Lerp(transform.position, simTarget, 4f * Time.deltaTime);
+            }
+
+            // Lightweight personal-space separation (throttled ~4 Hz) so NPCs never clip inside each other
+            _separationTimer -= Time.deltaTime;
+            if (_separationTimer <= 0f)
+            {
+                _separationTimer = 0.25f;
+                Vector3 push = Vector3.zero;
+                for (int i = 0; i < _activeAgents.Count; i++)
+                {
+                    NPCAgentController other = _activeAgents[i];
+                    if (other == null || other == this) continue;
+                    Vector3 diff = transform.position - other.transform.position;
+                    diff.y = 0f;
+                    float dist = diff.magnitude;
+                    if (dist < 1.15f && dist > 0.001f)
+                    {
+                        push += diff.normalized * ((1.15f - dist) * 0.45f);
+                    }
+                }
+                if (push.sqrMagnitude > 0.0001f)
+                {
+                    Vector3 sepTarget = transform.position + Vector3.ClampMagnitude(push, 0.45f);
+                    if (_wasAgentEnabled && _agent.enabled && _agent.isOnNavMesh)
+                        _agent.Move(sepTarget - transform.position);
+                    else
+                        transform.position = sepTarget;
+                }
             }
 
             float speed = (transform.position - _lastPos).magnitude / Mathf.Max(0.001f, Time.deltaTime);

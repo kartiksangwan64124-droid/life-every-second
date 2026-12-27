@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -177,6 +178,118 @@ namespace LifeEverySecond.PlayModeTests
             yield return null;
 
             Assert.AreEqual(0, _runtimeErrors.Count, "Unexpected runtime errors in NavjeevanCity: " + string.Join(" | ", _runtimeErrors));
+        }
+
+        [UnityTest]
+        public IEnumerator QA_03_DeepNPC_AvoidanceSpacingAndSignboards()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/_Project/Scenes/NavjeevanCity.unity", LoadSceneMode.Single);
+            yield return null;
+            yield return null;
+
+            var gm = GameManager.Instance;
+            gm.StartNewLife("QA DeepNPC", GenderOption.Male, 2026, StartingLifeMode.MvpAgeTen);
+            yield return null;
+            yield return null;
+
+            // Verify high-contrast signboards exist on buildings
+            var signs = GameObject.FindObjectsByType<TextMesh>();
+            int signboardCount = 0;
+            for (int i = 0; i < signs.Length; i++)
+            {
+                if (signs[i].gameObject.name == "BuildingSignText") signboardCount++;
+            }
+            Assert.GreaterOrEqual(signboardCount, 7, "Expected high-contrast signboards on buildings, found " + signboardCount);
+
+            // Verify NPC NavMeshAgent settings, unique priorities & no exact stacking
+            var npcs = Object.FindObjectsByType<NPCAgentController>();
+            Assert.GreaterOrEqual(npcs.Length, 12, "Expected >= 12 NPCs");
+            var priorities = new HashSet<int>();
+            for (int i = 0; i < npcs.Length; i++)
+            {
+                var agent = npcs[i].GetComponent<NavMeshAgent>();
+                Assert.IsNotNull(agent, npcs[i].name + " missing NavMeshAgent");
+                Assert.AreEqual(ObstacleAvoidanceType.HighQualityObstacleAvoidance, agent.obstacleAvoidanceType, "Expected HighQualityObstacleAvoidance");
+                Assert.GreaterOrEqual(agent.radius, 0.45f, "NPC radius should prevent tight clipping");
+                priorities.Add(agent.avoidancePriority);
+            }
+            Assert.Greater(priorities.Count, 3, "NPCs should have diverse avoidance priorities to prevent head-on deadlocks");
+
+            // Step 25 frames and measure unscaled PlayMode frame time & memory
+            int frames = 25;
+            float t0 = Time.realtimeSinceStartup;
+            for (int f = 0; f < frames; f++) yield return null;
+            float elapsed = Mathf.Max(0.001f, Time.realtimeSinceStartup - t0);
+            float avgFps = frames / elapsed;
+            float allocMb = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / (1024f * 1024f);
+            Debug.Log(string.Format("QA_PERF: PlayMode avgFPS={0:F1} (over {1} frames / {2:F2}s), AllocatedMB={3:F1}", avgFps, frames, elapsed, allocMb));
+
+            // Check no NPC NaN positions & measure minimum pair distance
+            float minDist = float.MaxValue;
+            int exactOverlaps = 0;
+            for (int i = 0; i < npcs.Length; i++)
+            {
+                Vector3 pi = npcs[i].transform.position;
+                Assert.IsFalse(float.IsNaN(pi.x) || float.IsNaN(pi.z), "NPC position NaN: " + npcs[i].name);
+                for (int j = i + 1; j < npcs.Length; j++)
+                {
+                    float d = Vector3.Distance(pi, npcs[j].transform.position);
+                    if (d < minDist) minDist = d;
+                    if (d < 0.25f) exactOverlaps++;
+                }
+            }
+            Debug.Log(string.Format("QA_NPC: count={0}, minPairDist={1:F2}m, exactOverlaps={2}, uniquePriorities={3}", npcs.Length, minDist, exactOverlaps, priorities.Count));
+            Assert.AreEqual(0, exactOverlaps, "Found NPCs stacked inside exact same coordinate (<0.25m)");
+
+            Assert.AreEqual(0, _runtimeErrors.Count, "Unexpected runtime errors in QA_03: " + string.Join(" | ", _runtimeErrors));
+        }
+
+        [UnityTest]
+        public IEnumerator QA_04_VehiclePhysics_AllThreeVehiclesAndSafeExit()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/_Project/Scenes/NavjeevanCity.unity", LoadSceneMode.Single);
+            yield return null;
+            yield return null;
+
+            var gm = GameManager.Instance;
+            gm.StartNewLife("QA Driver", GenderOption.Male, 2026, StartingLifeMode.MvpAgeTen);
+            yield return null;
+            yield return null;
+
+            var vehicles = Object.FindObjectsByType<DrivableVehicle>();
+            Assert.AreEqual(3, vehicles.Length, "Expected all 3 drivable vehicles");
+
+            for (int i = 0; i < vehicles.Length; i++)
+            {
+                var v = vehicles[i];
+                var rb = v.GetComponent<Rigidbody>();
+                Assert.IsNotNull(rb, v.name + " missing Rigidbody");
+                Assert.IsFalse(rb.isKinematic, v.name + " Rigidbody must be non-kinematic for physics collisions");
+                Assert.GreaterOrEqual(rb.mass, 1000f, v.name + " mass too light");
+                Assert.AreEqual(CollisionDetectionMode.ContinuousDynamic, rb.collisionDetectionMode, v.name + " should use ContinuousDynamic collision detection");
+                Assert.IsNotNull(v.steeringWheelTransform, v.name + " missing steeringWheelTransform");
+                Assert.AreEqual(4, v.wheelTransforms.Length, v.name + " should wire all 4 wheel transforms");
+
+                // Enter and exit safely
+                v.Interact(gm, gm.uiManager);
+                yield return null;
+                Assert.IsTrue(v.IsOccupied, v.name + " failed to enter");
+                Assert.AreEqual(v.transform, gm.cameraController.target, "Camera did not switch to vehicle");
+
+                // Simulate forward velocity impulse & check physics response
+                rb.AddForce(v.transform.forward * 2500f, ForceMode.Impulse);
+                yield return new WaitForFixedUpdate();
+                yield return new WaitForFixedUpdate();
+                Assert.IsFalse(float.IsNaN(v.transform.position.x), v.name + " position NaN after physics step");
+
+                v.Interact(gm, gm.uiManager);
+                yield return null;
+                Assert.IsFalse(v.IsOccupied, v.name + " failed to exit");
+                Assert.IsTrue(gm.playerController.gameObject.activeSelf, "Player not reactivated on exit");
+                Assert.AreEqual(gm.playerController.transform, gm.cameraController.target, "Camera did not return to player");
+            }
+
+            Assert.AreEqual(0, _runtimeErrors.Count, "Unexpected runtime errors in QA_04: " + string.Join(" | ", _runtimeErrors));
         }
 
         private static void TryCaptureCameraPng(string relativePath)

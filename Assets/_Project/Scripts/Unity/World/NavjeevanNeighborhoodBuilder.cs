@@ -321,8 +321,26 @@ namespace LifeEverySecond.Unity.World
             bp.buildingDisplayName = displayName;
             bp.actionType = actionType;
 
-            // Signboard awning above entrance
+            // Signboard awning & high-contrast street-facing signboard above entrance
             CreateDecorBox(holder.transform, "Awning", new Vector3(0f, 3.0f, doorDir * (halfZ + 0.85f)), new Vector3(3.8f, 0.18f, 1.6f), roofColor);
+
+            float boardWidth = Mathf.Clamp(displayName.Length * 0.24f + 0.9f, 3.6f, 7.6f);
+            float boardZ = doorDir * (halfZ + 0.96f);
+            CreateDecorBox(holder.transform, "SignboardBack", new Vector3(0f, 3.62f, boardZ), new Vector3(boardWidth, 0.86f, 0.12f), new Color(0.08f, 0.11f, 0.16f));
+            CreateDecorBox(holder.transform, "SignboardTrim", new Vector3(0f, 4.08f, boardZ), new Vector3(boardWidth + 0.12f, 0.08f, 0.14f), new Color(0.92f, 0.72f, 0.26f));
+
+            var signObj = new GameObject("BuildingSignText");
+            signObj.transform.SetParent(holder.transform, false);
+            // Offset slightly outward from backing box to prevent z-fighting/clipping
+            signObj.transform.localPosition = new Vector3(0f, 3.62f, boardZ + doorDir * 0.08f);
+            signObj.transform.localRotation = Quaternion.Euler(0f, doorFacesPositiveZ ? 180f : 0f, 0f);
+            var tm = signObj.AddComponent<TextMesh>();
+            tm.text = displayName;
+            tm.characterSize = 0.082f;
+            tm.fontSize = 36;
+            tm.fontStyle = FontStyle.Bold;
+            tm.anchor = TextAnchor.MiddleCenter;
+            tm.color = new Color(0.98f, 0.96f, 0.90f);
             return holder;
         }
 
@@ -424,6 +442,7 @@ namespace LifeEverySecond.Unity.World
             CreateDecorBox(car.transform, "Dashboard", new Vector3(0f, 0.86f, 0.65f), new Vector3(1.38f, 0.24f, 0.36f), new Color(0.12f, 0.13f, 0.15f));
             var wheel = CreateDecorCylinder(car.transform, "SteeringWheel", new Vector3(-0.34f, 0.96f, 0.42f), new Vector3(0.32f, 0.04f, 0.32f), new Color(0.08f, 0.08f, 0.09f));
             wheel.transform.localRotation = Quaternion.Euler(70f, 0f, 0f);
+            dv.steeringWheelTransform = wheel.transform;
             CreateDecorBox(car.transform, "Seat_FrontL", new Vector3(-0.34f, 0.68f, -0.05f), new Vector3(0.52f, 0.46f, 0.50f), new Color(0.28f, 0.24f, 0.22f));
             CreateDecorBox(car.transform, "Seat_FrontR", new Vector3(0.34f, 0.68f, -0.05f), new Vector3(0.52f, 0.46f, 0.50f), new Color(0.28f, 0.24f, 0.22f));
             CreateDecorBox(car.transform, "Seat_Rear", new Vector3(0f, 0.68f, -0.78f), new Vector3(1.26f, 0.46f, 0.48f), new Color(0.28f, 0.24f, 0.22f));
@@ -440,11 +459,14 @@ namespace LifeEverySecond.Unity.World
                 new Vector3(-0.92f, 0.28f, 1.25f), new Vector3(0.92f, 0.28f, 1.25f),
                 new Vector3(-0.92f, 0.28f, -1.25f), new Vector3(0.92f, 0.28f, -1.25f)
             };
+            var wheelList = new Transform[wPos.Length];
             for (int i = 0; i < wPos.Length; i++)
             {
                 var w = CreateDecorCylinder(car.transform, "Wheel_" + i, wPos[i], new Vector3(0.55f, 0.16f, 0.55f), wheelColor);
                 w.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                wheelList[i] = w.transform;
             }
+            dv.wheelTransforms = wheelList;
         }
 
         private static Light BuildStreetLamp(Transform parent, Vector3 pos)
