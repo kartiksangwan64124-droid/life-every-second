@@ -234,9 +234,9 @@ namespace LifeEverySecond.Unity.Core
 
             QualitySettings.vSyncCount = data.VSync ? 1 : 0;
             QualitySettings.antiAliasing = data.AntiAliasing;
-            if (data.ShadowQuality == 0) QualitySettings.shadows = ShadowQuality.Disable;
-            else if (data.ShadowQuality == 1) QualitySettings.shadows = ShadowQuality.HardOnly;
-            else QualitySettings.shadows = ShadowQuality.All;
+            if (data.ShadowQuality == 0) QualitySettings.shadows = UnityEngine.ShadowQuality.Disable;
+            else if (data.ShadowQuality == 1) QualitySettings.shadows = UnityEngine.ShadowQuality.HardOnly;
+            else QualitySettings.shadows = UnityEngine.ShadowQuality.All;
 
             var urpAsset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             if (urpAsset != null)

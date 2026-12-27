@@ -4,7 +4,8 @@
   "references": [
     "LifeEverySecond.Simulation",
     "LifeEverySecond.Unity",
-    "Unity.AI.Navigation"
+    "Unity.AI.Navigation",
+    "Unity.InputSystem"
   ],
   "includePlatforms": [
     "Editor"

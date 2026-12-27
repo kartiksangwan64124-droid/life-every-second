@@ -18,3 +18,10 @@ MonoBehaviour:
   annualInflationRate: 0.05
   fullSimulationRadiusMeters: 35
   simplifiedSimulationRadiusMeters: 90
+  needDrainMultiplier: 1
+  stressGainMultiplier: 1
+  fitnessDecayPerDay: 0.35
+  baseApartmentRentINR: 6500
+  baseVillaPurchaseINR: 280000
+  collegeTuitionPerYearINR: 14000
+  retirementAgeYears: 62

@@ -6,6 +6,10 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/_Project/Scenes/MainMenu.unity
+    guid: 4e8804ae6b6042d44922e31b10c2db84
+  - enabled: 1
     path: Assets/_Project/Scenes/NavjeevanCity.unity
     guid: 1a2b3c4d5e6f708192a3b4c5d6e7f801
-  m_configObjects: {}
+  m_configObjects:
+    com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}

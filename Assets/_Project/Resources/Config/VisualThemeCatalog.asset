@@ -14,11 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: LifeEverySecond.Unity::LifeEverySecond.Unity.Config.VisualThemeCatalogSO
   playerPrefabOverride: {fileID: 0}
   npcPrefabOverride: {fileID: 0}
-  roadMaterial: {fileID: 0}
-  footpathMaterial: {fileID: 0}
-  grassMaterial: {fileID: 0}
-  homeWallMaterial: {fileID: 0}
-  schoolWallMaterial: {fileID: 0}
-  hospitalWallMaterial: {fileID: 0}
-  shopWallMaterial: {fileID: 0}
-  workplaceWallMaterial: {fileID: 0}
+  roadMaterial: {fileID: 2100000, guid: 3a3daf955fc7b84468b2dafbff9d4745, type: 2}
+  footpathMaterial: {fileID: 2100000, guid: c665cd60e267cb64c89f848590b1d5a0, type: 2}
+  grassMaterial: {fileID: 2100000, guid: eb6ad4ce0ba4e2046ab3f8d5e203f628, type: 2}
+  homeWallMaterial: {fileID: 2100000, guid: 0e8b73dd1742d7b4d8afa42daeff9d14, type: 2}
+  schoolWallMaterial: {fileID: 2100000, guid: 233b2acc7606cf64aa0be4c175b1b926, type: 2}
+  hospitalWallMaterial: {fileID: 2100000, guid: ce7b9cadb9881044f89f3fe44b717056, type: 2}
+  shopWallMaterial: {fileID: 2100000, guid: 7d0f3df6d4e0e924fa3bbc60a14e98a2, type: 2}
+  workplaceWallMaterial: {fileID: 2100000, guid: 602eb70658581f449b0e3f79a6897aaf, type: 2}

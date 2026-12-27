@@ -20,16 +20,17 @@
 - [x] Asset `.meta` & GUID integrity verified (`102` unique GUIDs, `0` missing, `0` duplicates)
 - [x] Pure C# standalone simulation tests passing (`79 passed, 0 failed` via `run_tests.ps1`)
 
-## 2. Unity Editor Validation (BLOCKED)
-- [ ] Unity Hub & Unity `6000.7.0f1` installed (see `WINDOWS_BUILD_REPORT.md`)
-- [ ] Project opened & imported cleanly in Unity `6000.7.0f1`
-- [ ] All Unity assemblies compile with 0 errors (`LifeEverySecond.Unity`, `LifeEverySecond.Editor`, `LifeEverySecond.Tests`)
-- [ ] Zero missing MonoBehaviour scripts or broken prefab/material references
-- [ ] URP 17.7.0 shaders compile cleanly (`Navjeevan_Renderer.asset` + 4 quality pipeline assets)
+## 2. Unity Editor Validation (VERIFIED IN BATCH MODE)
+- [x] Unity `6000.7.0f1` verified at `E:\6000.7.0f1\Editor\Unity.exe`
+- [x] Project opened, imported & compiled cleanly in Unity `6000.7.0f1` (`EXIT=0`, `0` compiler errors)
+- [x] Fixed `ParticleSystem` `CS1069` (`com.unity.modules.particlesystem`) and `ShadowQuality` `CS0104` (`UnityEngine.ShadowQuality`)
+- [x] Created all folders (`Prefabs`, `Materials`, `Models`, `Audio`, `UI`), 8 URP `.mat` materials, 2 prefabs (`PlayerCharacter`, `GameSystems`), and 2 wired scenes (`MainMenu.unity`, `NavjeevanCity.unity`)
+- [x] Zero missing MonoBehaviour scripts across both Build Settings scenes (`10` and `11` roots, `0` missing scripts)
+- [x] Asset `.meta` & GUID integrity verified (`119` unique GUIDs, `0` missing, `0` duplicates)
 
-## 3. Automated Unity Tests (BLOCKED)
-- [ ] Run all 10 NUnit EditMode tests in `Assets/Tests/EditMode/SimulationTests.cs` inside Unity Test Runner
-- [ ] Record actual pass/fail/skip counts
+## 3. Automated Unity Tests (PASSED)
+- [x] Ran all **10** NUnit EditMode tests in `Assets/Tests/EditMode/SimulationTests.cs` inside real Unity `6000.7.0f1`
+- [x] Result: **`TOTAL=10 PASSED=10 FAILED=0 SKIPPED=0 RESULT=Passed`** (`Logs/editmode_results.xml`)
 
 ## 4. PlayMode Gameplay QA (BLOCKED)
 - [ ] Navjeevan City loads, buildings/roads/crosswalks/signs/park/playground render correctly

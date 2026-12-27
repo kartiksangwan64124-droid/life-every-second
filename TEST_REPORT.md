@@ -39,11 +39,28 @@
 
 ---
 
-## 3. Tests Not Executable in Current Environment
+## 3. Real Unity `6000.7.0f1` Batch-Mode Verification (EXECUTED)
+- **Executable:** `E:\6000.7.0f1\Editor\Unity.exe`
+- **Batch-Mode Compile & Scene Setup (`Logs/batch_setup.log`):** **PASSED** (`EXIT=0`, `0` compiler errors; only non-blocking `UAL0010`/`UAL0013` warnings)
+  - `Assets/_Project/Scenes/MainMenu.unity` (Build index `0`): `10` roots, `0` missing scripts
+  - `Assets/_Project/Scenes/NavjeevanCity.unity` (Build index `1`): `11` roots, `0` missing scripts
+- **Unity NUnit EditMode Test Runner (`Logs/editmode_results.xml`):** **PASSED — `TOTAL=10 PASSED=10 FAILED=0 SKIPPED=0`**
+  - `ConsequenceEngineAndEvents_ApplyDelayedAndImmediateEffects` — Passed
+  - `EconomyCareerHousingAndRetirement_WorkEndToEnd` — Passed
+  - `LifeCycle_FullProgressionFromConceptionThroughInfancyWithoutSkippingChildhood` — Passed
+  - `NeedsAndHealth_DecayStressFitnessAndHospitalWork` — Passed
+  - `NPCMemoryRelationshipsAndDialogue_WorkWithGuardrails` — Passed
+  - `OptionalExternalAIDialogue_ValidatesAndFallsBackSafely` — Passed
+  - `Phase2_NPCAutonomousLifeEducationCareerMarriageAndSaveRoundTrip` — Passed
+  - `Phase3_GameSettingsData_ClampsPersistsAndRecoversFromCorruption` — Passed
+  - `SaveAndLoad_V2ChecksumAndBackupRecoveryWork` — Passed
+  - `TimeSystem_AdvancesCalendarAndSeasonsCorrectly` — Passed
+- **Asset `.meta` & GUID Audit:** **`GUIDS=119 MISSING=0 DUPS=0`**
+
+## 4. Not Yet Executed
 | Check | Status | Reason |
 |---|---|---|
-| Unity `6000.7.0f1` Editor compile (`LifeEverySecond.Unity`, `LifeEverySecond.Editor`) | NOT EXECUTABLE | `Unity.exe` and `Editor/Data/Managed/` DLLs are not installed on this host |
-| Unity NUnit EditMode Test Runner (`Assets/Tests/EditMode/SimulationTests.cs`) | NOT EXECUTABLE | Requires Unity Editor Test Runner (10 NUnit tests updated and ready) |
-| Play Mode visual/runtime verification | NOT EXECUTABLE | Requires Unity Editor |
-| Windows Standalone build (`LifeEverySecond.exe`) | NOT EXECUTABLE | Requires Unity Editor |
-| Android build (`.apk` / `.aab`) | NOT EXECUTABLE | Requires Unity Editor + Android Build Support |
+| Interactive Play Mode visual/input QA | NOT TESTED | Requires opening Unity Editor interactively and playing through the scene |
+| Live FPS / RAM profiling | NOT TESTED | Requires interactive Play Mode or standalone build |
+| Windows Standalone build (`Builds/Windows/LifeEverySecond.exe`) | NOT GENERATED | Ready to run next once interactive QA is verified |
+| Android build (`.apk` / `.aab`) | NOT GENERATED | Requires Android Build Support module |
