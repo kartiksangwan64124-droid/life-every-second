@@ -102,6 +102,12 @@ namespace LifeEverySecond.Unity.Core
                 var audioObj = new GameObject("AudioManager");
                 audioObj.AddComponent<AudioManager>();
             }
+
+            // If a DontDestroyOnLoad GameManager persisted from a previous scene, rebind to this scene's objects.
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.RebindSceneReferences(wb, npcDir, pc, tpc, ui);
+            }
         }
     }
 }

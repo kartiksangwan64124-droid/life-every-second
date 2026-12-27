@@ -100,6 +100,21 @@ namespace LifeEverySecond.Unity.World
 
             var emission = _rainSystem.emission;
             emission.rateOverTime = 0f;
+
+            var pr = go.GetComponent<ParticleSystemRenderer>();
+            if (pr != null)
+            {
+                var rainShader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                              ?? Shader.Find("Universal Render Pipeline/Unlit")
+                              ?? Shader.Find("Universal Render Pipeline/Lit");
+                if (rainShader != null)
+                {
+                    var rainMat = new Material(rainShader);
+                    rainMat.color = new Color(0.75f, 0.85f, 0.95f, 0.55f);
+                    if (rainMat.HasProperty("_BaseColor")) rainMat.SetColor("_BaseColor", rainMat.color);
+                    pr.sharedMaterial = rainMat;
+                }
+            }
             _rainSystem.Stop();
         }
 

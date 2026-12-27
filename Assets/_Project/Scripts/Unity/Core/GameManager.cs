@@ -116,7 +116,7 @@ namespace LifeEverySecond.Unity.Core
             _isModalPaused = false;
 
             var homePos = Simulation.World.PlayerPosition;
-            TeleportPlayer(new Vector3(homePos.X, 0.1f, homePos.Z + 2.0f));
+            TeleportPlayer(new Vector3(homePos.X, 0.1f, homePos.Z + 5.5f));
             if (npcDirector != null) npcDirector.RebuildAgentsFromSimulation(this);
 
             if (mode == StartingLifeMode.FromConception)
@@ -197,6 +197,38 @@ namespace LifeEverySecond.Unity.Core
             if (playerController != null) playerController.ControlsEnabled = active;
             if (cameraController != null) cameraController.OrbitEnabled = active;
             _isModalPaused = !active;
+        }
+
+        /// <summary>
+        /// Rebinds scene-local references when transitioning from MainMenu to NavjeevanCity
+        /// while keeping the DontDestroyOnLoad GameManager alive.
+        /// </summary>
+        public void RebindSceneReferences(
+            NavjeevanNeighborhoodBuilder newWorldBuilder,
+            NPCSimulationDirector newNpcDirector,
+            PlayerController newPlayerController,
+            ThirdPersonCameraController newCameraController,
+            UIManager newUiManager)
+        {
+            if (playerController != null)
+            {
+                playerController.OnPausePressed -= HandlePauseToggle;
+            }
+
+            if (newWorldBuilder != null) worldBuilder = newWorldBuilder;
+            if (newNpcDirector != null) npcDirector = newNpcDirector;
+            if (newPlayerController != null) playerController = newPlayerController;
+            if (newCameraController != null) cameraController = newCameraController;
+            if (newUiManager != null) uiManager = newUiManager;
+
+            if (playerController != null)
+            {
+                playerController.OnPausePressed += HandlePauseToggle;
+            }
+            if (worldBuilder != null)
+            {
+                worldBuilder.BuildIfNeeded();
+            }
         }
 
         public void SetSimulationSpeed(SimulationSpeed speed)

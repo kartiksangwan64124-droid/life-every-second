@@ -71,8 +71,8 @@ namespace LifeEverySecond.Unity.NPC
             labelObj.transform.localPosition = new Vector3(0f, 2.08f, 0f);
             _namePlate = labelObj.AddComponent<TextMesh>();
             _namePlate.text = profile.FullName;
-            _namePlate.characterSize = 0.08f;
-            _namePlate.fontSize = 26;
+            _namePlate.characterSize = 0.042f;
+            _namePlate.fontSize = 22;
             _namePlate.anchor = TextAnchor.MiddleCenter;
             _namePlate.color = Color.white;
         }

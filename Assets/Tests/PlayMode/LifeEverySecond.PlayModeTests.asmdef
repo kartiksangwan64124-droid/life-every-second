@@ -1,0 +1,26 @@
+{
+  "name": "LifeEverySecond.PlayModeTests",
+  "rootNamespace": "LifeEverySecond.PlayModeTests",
+  "references": [
+    "LifeEverySecond.Simulation",
+    "LifeEverySecond.Unity",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "Unity.InputSystem",
+    "Unity.AI.Navigation",
+    "UnityEngine.UI"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
