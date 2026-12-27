@@ -32,6 +32,13 @@ namespace LifeEverySecond.Simulation.NPC
         public bool MemoryRecorded;
     }
 
+    public sealed class DialogueChoiceOption
+    {
+        public string Label;
+        public PlayerInteractionAction Action;
+        public string Hint;
+    }
+
     public sealed class NPCSystem
     {
         private readonly List<NPCProfile> _npcs;
@@ -71,6 +78,112 @@ namespace LifeEverySecond.Simulation.NPC
                 if (_npcs[i].Id == npcId) return _npcs[i];
             }
             return null;
+        }
+
+        /// <summary>
+        /// Builds personality-, relationship-, and memory-aware dialogue options for the player.
+        /// </summary>
+        public List<DialogueChoiceOption> GetContextualDialogueChoices(string npcId, int playerAge)
+        {
+            var options = new List<DialogueChoiceOption>();
+            NPCProfile npc = GetById(npcId);
+            if (npc == null) return options;
+            RelationshipRecord rel = _relationshipSystem.Get(npcId);
+            float conflict = rel != null ? rel.ConflictLevel : 0f;
+
+            options.Add(new DialogueChoiceOption
+            {
+                Label = npc.Personality.Warmth >= 0.7f ? "Warm Friendly Chat" : "Polite Catch-Up",
+                Action = PlayerInteractionAction.FriendlyChat,
+                Hint = "Builds trust & social bond"
+            });
+
+            if (npc.Stress >= 55f || npc.Emotion == EmotionalState.Sad || npc.Emotion == EmotionalState.Stressed)
+            {
+                options.Add(new DialogueChoiceOption
+                {
+                    Label = "Support Them Through Stress (+High Trust)",
+                    Action = PlayerInteractionAction.SupportInCrisis,
+                    Hint = "High-importance long-term memory"
+                });
+            }
+
+            options.Add(new DialogueChoiceOption
+            {
+                Label = "Offer to Help (" + npc.CurrentActivity + ")",
+                Action = PlayerInteractionAction.HelpTask,
+                Hint = "Long-term memory & respect"
+            });
+
+            if (npc.Personality.Humor >= 0.55f)
+            {
+                options.Add(new DialogueChoiceOption
+                {
+                    Label = "Crack a Light Joke",
+                    Action = PlayerInteractionAction.ShareJoke,
+                    Hint = "Matches their sense of humor"
+                });
+            }
+
+            options.Add(new DialogueChoiceOption
+            {
+                Label = "Ask About Shared Memories",
+                Action = PlayerInteractionAction.AskAboutMemories,
+                Hint = "Recalls stored memories"
+            });
+
+            if (conflict > 10f || (rel != null && rel.Type == RelationshipType.Rival))
+            {
+                options.Add(new DialogueChoiceOption
+                {
+                    Label = "Apologize & Reconcile",
+                    Action = PlayerInteractionAction.Reconcile,
+                    Hint = "Reduces conflict level"
+                });
+            }
+
+            options.Add(new DialogueChoiceOption
+            {
+                Label = "Insult / Argue (-Trust & Negative Memory)",
+                Action = PlayerInteractionAction.Insult,
+                Hint = "Damages relationship"
+            });
+
+            return options;
+        }
+
+        /// <summary>
+        /// Generates a proactive greeting when an NPC spots the player nearby,
+        /// reacting to stored memories, conflict, family role, and personality.
+        /// </summary>
+        public string BuildProactiveGreeting(string npcId, string playerName)
+        {
+            NPCProfile npc = GetById(npcId);
+            if (npc == null) return string.Empty;
+            string who = string.IsNullOrEmpty(playerName) ? "friend" : playerName;
+
+            var rel = _relationshipSystem.Get(npcId);
+            if (rel != null && rel.ConflictLevel > 25f)
+            {
+                return string.Format("{0}: \"Oh, it's you, {1}. We still need to talk about last time.\"", npc.FullName, who);
+            }
+
+            var mems = _memorySystem.RecallMemories(npcId, 1);
+            if (mems.Count > 0 && mems[0].Tier == MemoryTier.LongTerm && mems[0].EmotionalSignificance > 0.4f)
+            {
+                return string.Format("{0}: \"Hey {1}! I still remember when you were there for me.\"", npc.FullName, who);
+            }
+
+            if (npc.IsFamily)
+            {
+                return string.Format("{0}: \"{1}, have you eaten properly today?\"", npc.FullName, who);
+            }
+
+            if (npc.Personality.Extraversion >= 0.65f)
+            {
+                return string.Format("{0}: \"Namaste {1}! Good to see you around Navjeevan City.\"", npc.FullName, who);
+            }
+            return string.Format("{0}: \"Hello {1}.\"", npc.FullName, who);
         }
 
         public NPCProfile RegisterChildNpc(string childName)

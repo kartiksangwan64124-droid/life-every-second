@@ -19,6 +19,8 @@ namespace LifeEverySecond.Unity.NPC
         private Transform _cachedCamTransform;
         private NPCProfile _cachedProfile;
         private Vector3 _lastPos;
+        private float _greetingCheckTimer = 1.2f;
+        private float _greetingCooldown = 0f;
 
         private void Awake()
         {
@@ -129,6 +131,32 @@ namespace LifeEverySecond.Unity.NPC
                     else _presenter.CurrentState = CharacterAnimState.Idle;
                 }
                 _presenter.TickAnimation(Time.deltaTime, speed);
+            }
+
+            // Proactive NPC-initiated greeting (throttled every 0.8s; 45s per-NPC cooldown)
+            if (_greetingCooldown > 0f) _greetingCooldown -= Time.deltaTime;
+            _greetingCheckTimer -= Time.deltaTime;
+            if (_greetingCheckTimer <= 0f && _greetingCooldown <= 0f)
+            {
+                _greetingCheckTimer = 0.8f;
+                if (gm.playerController != null && gm.playerController.ControlsEnabled
+                    && (_cachedProfile.CurrentActivity == null || !_cachedProfile.CurrentActivity.Contains("Sleeping")))
+                {
+                    float dist = Vector3.Distance(transform.position, gm.playerController.transform.position);
+                    if (dist <= 4.2f)
+                    {
+                        _greetingCooldown = 45f;
+                        string greeting = gm.Simulation.NPCs.BuildProactiveGreeting(_cachedProfile.Id, gm.Simulation.Stats.FullName);
+                        if (!string.IsNullOrEmpty(greeting) && gm.uiManager != null)
+                        {
+                            gm.uiManager.ShowNotificationToast(greeting);
+                        }
+                        if (_presenter != null) _presenter.CurrentState = CharacterAnimState.Talk;
+                        Vector3 look = gm.playerController.transform.position - transform.position;
+                        look.y = 0f;
+                        if (look.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(look);
+                    }
+                }
             }
         }
 

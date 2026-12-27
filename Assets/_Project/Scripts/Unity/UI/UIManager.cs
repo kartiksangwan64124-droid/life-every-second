@@ -421,7 +421,9 @@ namespace LifeEverySecond.Unity.UI
                         float price = sim.Economy.AdjustForInflation(item.BasePriceINR);
                         AddModalButton(string.Format("Buy {0} (Rs. {1:0})", item.Name, price), new Color(0.26f, 0.42f, 0.56f), delegate
                         {
-                            ShowNotificationToast(sim.BuyItem(item.Id) ? "Purchased " + item.Name : "Not enough money!");
+                            bool bought = sim.BuyItem(item.Id);
+                            if (bought) sim.ReportTaskAction(TaskActionKind.BuyGroceries, 1);
+                            ShowNotificationToast(bought ? "Purchased " + item.Name : "Not enough money!");
                             OpenBuildingContextMenu(portal);
                         });
                     }
@@ -512,9 +514,18 @@ namespace LifeEverySecond.Unity.UI
                 AddModalText(string.Format("Latest Memory [{0}]: {1}", mems[0].Tier, mems[0].Summary), 14, new Color(0.88f, 0.82f, 1f));
             }
 
-            AddDialogueActionButton(npc, "Friendly Chat", PlayerInteractionAction.FriendlyChat, new Color(0.20f, 0.48f, 0.78f));
-            AddDialogueActionButton(npc, "Help Out (+Trust & Long-Term Memory)", PlayerInteractionAction.HelpTask, new Color(0.20f, 0.62f, 0.40f));
-            AddDialogueActionButton(npc, "Share a Joke", PlayerInteractionAction.ShareJoke, new Color(0.28f, 0.56f, 0.68f));
+            var ctxChoices = sim.NPCs.GetContextualDialogueChoices(npc.Id, sim.LifeCycle.AgeYears);
+            for (int c = 0; c < ctxChoices.Count; c++)
+            {
+                DialogueChoiceOption opt = ctxChoices[c];
+                Color btnCol = opt.Action == PlayerInteractionAction.Insult ? new Color(0.72f, 0.20f, 0.25f)
+                             : (opt.Action == PlayerInteractionAction.SupportInCrisis ? new Color(0.22f, 0.64f, 0.46f)
+                             : (opt.Action == PlayerInteractionAction.Reconcile ? new Color(0.24f, 0.62f, 0.56f)
+                             : (opt.Action == PlayerInteractionAction.HelpTask ? new Color(0.20f, 0.62f, 0.40f)
+                             : (opt.Action == PlayerInteractionAction.AskAboutMemories ? new Color(0.45f, 0.36f, 0.72f)
+                             : new Color(0.20f, 0.48f, 0.78f)))));
+                AddDialogueActionButton(npc, opt.Label, opt.Action, btnCol);
+            }
             if (sim.Inventory.GetQuantity("mithai_box") > 0)
             {
                 AddModalButton("Give Sweets Gift Box (from Inventory)", new Color(0.82f, 0.52f, 0.18f), delegate
@@ -522,16 +533,11 @@ namespace LifeEverySecond.Unity.UI
                     if (sim.Inventory.ConsumeItem("mithai_box", 1))
                     {
                         var outc = sim.NPCs.InteractWithPlayer(npc.Id, PlayerInteractionAction.GiveGift, sim.LifeCycle.AgeYears, sim.Needs, sim.Time.TotalSimMinutes, sim.Time.Current.FormatDate(), sim.Stats.FullName, sim.Stats.Charisma, sim.World.CurrentWeather.ToString(), sim.Stats.Reputation);
+                        sim.ReportTaskAction(TaskActionKind.TalkToNpc, 1);
                         RenderDialogueContent(npc, outc);
                     }
                 });
             }
-            AddDialogueActionButton(npc, "Ask About Shared Memories", PlayerInteractionAction.AskAboutMemories, new Color(0.45f, 0.36f, 0.72f));
-            if (rel != null && (rel.ConflictLevel > 10f || rel.Type == RelationshipType.Rival))
-            {
-                AddDialogueActionButton(npc, "Apologize & Reconcile", PlayerInteractionAction.Reconcile, new Color(0.24f, 0.62f, 0.56f));
-            }
-            AddDialogueActionButton(npc, "Insult (-Trust & Negative Memory)", PlayerInteractionAction.Insult, new Color(0.72f, 0.20f, 0.25f));
 
             if (sim.LifeCycle.CanRomanceAdult && npc.AgeYears >= 18 && !npc.IsFamily)
             {
@@ -564,6 +570,7 @@ namespace LifeEverySecond.Unity.UI
             {
                 var sim = GameManager.Instance.Simulation;
                 var outcome = sim.NPCs.InteractWithPlayer(npc.Id, action, sim.LifeCycle.AgeYears, sim.Needs, sim.Time.TotalSimMinutes, sim.Time.Current.FormatDate(), sim.Stats.FullName, sim.Stats.Charisma, sim.World.CurrentWeather.ToString(), sim.Stats.Reputation);
+                sim.ReportTaskAction(TaskActionKind.TalkToNpc, 1);
                 sim.AdvanceSimMinutes(15);
                 RenderDialogueContent(npc, outcome);
             });

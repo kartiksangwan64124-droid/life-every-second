@@ -359,5 +359,23 @@ namespace LifeEverySecond.Tests
                 if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
             }
         }
+        [Test]
+        public void PhaseC_NPCContextualChoicesAndProactiveGreetings_ReactToState()
+        {
+            var sim = new SimulationManager("Aarav C", GenderOption.Male, 4040, StartingLifeMode.MvpAgeTen);
+            var kabir = sim.NPCs.GetById("npc_kabir");
+            kabir.Stress = 70f;
+            var choices = sim.NPCs.GetContextualDialogueChoices("npc_kabir", 10);
+            Assert.IsTrue(choices.Exists(c => c.Action == PlayerInteractionAction.SupportInCrisis));
+
+            string momGreeting = sim.NPCs.BuildProactiveGreeting("npc_mother", "Aarav");
+            StringAssert.Contains("eaten properly", momGreeting);
+
+            sim.Relationships.Get("npc_kabir").ConflictLevel = 40f;
+            string conflictGreeting = sim.NPCs.BuildProactiveGreeting("npc_kabir", "Aarav");
+            StringAssert.Contains("last time", conflictGreeting);
+            var conflictChoices = sim.NPCs.GetContextualDialogueChoices("npc_kabir", 10);
+            Assert.IsTrue(conflictChoices.Exists(c => c.Action == PlayerInteractionAction.Reconcile));
+        }
     }
 }

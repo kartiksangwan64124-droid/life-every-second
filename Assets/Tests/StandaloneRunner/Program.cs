@@ -378,6 +378,31 @@ namespace LifeEverySecond.StandaloneTests
                 if (Directory.Exists(tDir)) Directory.Delete(tDir, true);
             }
 
+            // 11. Phase C: Contextual Dialogue Choices & Proactive NPC Greetings
+            var npcSim = new SimulationManager("Aarav C", GenderOption.Male, 4040, StartingLifeMode.MvpAgeTen);
+            var kabirNpc = npcSim.NPCs.GetById("npc_kabir");
+            kabirNpc.Stress = 70f;
+            var choices = npcSim.NPCs.GetContextualDialogueChoices("npc_kabir", 10);
+            bool hasSupportChoice = false;
+            for (int i = 0; i < choices.Count; i++)
+            {
+                if (choices[i].Action == PlayerInteractionAction.SupportInCrisis) hasSupportChoice = true;
+            }
+            AssertTrue(hasSupportChoice, "Stressed NPC unlocks SupportInCrisis contextual dialogue choice");
+            string motherGreeting = npcSim.NPCs.BuildProactiveGreeting("npc_mother", "Aarav");
+            AssertTrue(motherGreeting.Contains("eaten properly"), "Family NPC gives warm family proactive greeting");
+            npcSim.NPCs.InteractWithPlayer("npc_kabir", PlayerInteractionAction.Insult, 10, npcSim.Needs, 500, "01/04/2026", "Aarav");
+            npcSim.Relationships.Get("npc_kabir").ConflictLevel = 40f;
+            string conflictGreeting = npcSim.NPCs.BuildProactiveGreeting("npc_kabir", "Aarav");
+            AssertTrue(conflictGreeting.Contains("last time"), "High-conflict NPC references conflict in greeting");
+            var choicesConflict = npcSim.NPCs.GetContextualDialogueChoices("npc_kabir", 10);
+            bool hasReconcile = false;
+            for (int i = 0; i < choicesConflict.Count; i++)
+            {
+                if (choicesConflict[i].Action == PlayerInteractionAction.Reconcile) hasReconcile = true;
+            }
+            AssertTrue(hasReconcile, "High-conflict NPC unlocks Reconcile dialogue choice");
+
             Console.WriteLine(string.Format("Results: {0} passed, {1} failed", _passed, _failed));
             Environment.Exit(_failed == 0 ? 0 : 1);
         }
