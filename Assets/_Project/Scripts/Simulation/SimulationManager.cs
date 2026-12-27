@@ -8,6 +8,7 @@ using LifeEverySecond.Simulation.LifeCycle;
 using LifeEverySecond.Simulation.NPC;
 using LifeEverySecond.Simulation.NPC.Dialogue;
 using LifeEverySecond.Simulation.Progression;
+using LifeEverySecond.Simulation.Tasks;
 using LifeEverySecond.Simulation.Time;
 using LifeEverySecond.Simulation.World;
 
@@ -32,6 +33,7 @@ namespace LifeEverySecond.Simulation
         public NPCSystem NPCs { get; private set; }
         public EventSystem Events { get; private set; }
         public ConsequenceEngine Consequences { get; private set; }
+        public LifeTaskSystem Tasks { get; private set; }
         public OptionalExternalAIDialogueProvider DialogueRouter { get; private set; }
 
         public List<string> Journal { get; private set; }
@@ -77,12 +79,14 @@ namespace LifeEverySecond.Simulation
             NPCs = new NPCSystem(World, NpcMemories, Relationships, Rng, DialogueRouter);
             Events = new EventSystem();
             Consequences = new ConsequenceEngine();
+            Tasks = new LifeTaskSystem();
 
             Journal = new List<string>();
             DecisionHistory = new List<string>();
             SmartphoneMessages = new List<string>();
 
             WireInternalCallbacks();
+            Tasks.EnsureTasksForStage(LifeCycle.CurrentStage, LifeCycle.AgeYears, Career.CurrentCareer != CareerPath.None);
             AddJournal(startMode == StartingLifeMode.MvpAgeTen
                 ? "New life begins at age 10 in Navjeevan City!"
                 : "A new human life has been conceived in Navjeevan City.");
@@ -118,6 +122,7 @@ namespace LifeEverySecond.Simulation
                 {
                     Education.EnsureEnrolledForAge(LifeCycle.AgeYears);
                 }
+                Tasks.EnsureTasksForStage(next, LifeCycle.AgeYears, Career.CurrentCareer != CareerPath.None);
             };
 
             LifeCycle.OnMilestoneAchieved += delegate(string milestone)
@@ -616,6 +621,7 @@ namespace LifeEverySecond.Simulation
             root["npcPairBonds"] = Relationships.ExportPairBondsDict();
             root["events"] = Events.ToDict();
             root["consequences"] = Consequences.ToDict();
+            root["tasks"] = Tasks.ToList();
 
             var journalList = new List<object>();
             for (int i = 0; i < Journal.Count; i++) journalList.Add(Journal[i]);
@@ -630,6 +636,24 @@ namespace LifeEverySecond.Simulation
             root["messages"] = msgList;
 
             return root;
+        }
+
+        public void ReportTaskAction(TaskActionKind kind, int amount = 1)
+        {
+            if (Tasks == null) return;
+            var done = Tasks.ReportAction(kind, amount);
+            for (int i = 0; i < done.Count; i++)
+            {
+                LifeTaskEntry t = done[i];
+                if (t.RewardCashINR > 0f) Economy.EarnMoney(t.RewardCashINR, "Task: " + t.Title);
+                if (t.RewardReputation != 0f) Stats.ModifyReputation(t.RewardReputation);
+                if (!string.IsNullOrEmpty(t.ConsequenceTag) && !DecisionHistory.Contains(t.ConsequenceTag))
+                {
+                    DecisionHistory.Add(t.ConsequenceTag);
+                }
+                AddJournal("Task Completed: " + t.Title);
+                AddPhoneMessage("Life Goal", string.Format("Completed: {0}!", t.Title));
+            }
         }
 
         public void ImportSaveDictionary(Dictionary<string, object> root)
@@ -658,6 +682,8 @@ namespace LifeEverySecond.Simulation
             Relationships.LoadPairBondsDict(JsonCodec.GetDict(root, "npcPairBonds"));
             Events.LoadFromDict(JsonCodec.GetDict(root, "events"));
             Consequences.LoadFromDict(JsonCodec.GetDict(root, "consequences"));
+            Tasks.LoadFromList(JsonCodec.GetList(root, "tasks"));
+            Tasks.EnsureTasksForStage(LifeCycle.CurrentStage, LifeCycle.AgeYears, Career.CurrentCareer != CareerPath.None);
 
             Journal.Clear();
             var jList = JsonCodec.GetList(root, "journal");

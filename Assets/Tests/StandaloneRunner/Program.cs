@@ -8,6 +8,7 @@ using LifeEverySecond.Simulation.NPC;
 using LifeEverySecond.Simulation.NPC.Dialogue;
 using LifeEverySecond.Simulation.Progression;
 using LifeEverySecond.Simulation.Save;
+using LifeEverySecond.Simulation.Tasks;
 using LifeEverySecond.Simulation.Time;
 using LifeEverySecond.Simulation.World;
 
@@ -339,6 +340,42 @@ namespace LifeEverySecond.StandaloneTests
             finally
             {
                 if (Directory.Exists(cfgDir)) Directory.Delete(cfgDir, true);
+            }
+
+            // 10. Overhaul Phase A/B: Hospital Birth Infancy Tasks & Persistent LifeTaskSystem
+            var taskSim = new SimulationManager("TaskHero", GenderOption.Female, 3030, StartingLifeMode.FromConception);
+            var tl = PrenatalTimelineData.CreateTimeline();
+            for (int i = 0; i < tl.Count; i++)
+            {
+                taskSim.LifeCycle.AdvancePrenatalStage(tl[i].Stage);
+                taskSim.ApplyPrenatalChoice(tl[i], tl[i].Choices[0]);
+            }
+            taskSim.LifeCycle.BeginInfancyAfterBirth();
+            AssertTrue(taskSim.LifeCycle.CurrentStage == LifeStage.Infancy && taskSim.Tasks.ActiveCount >= 1, "Hospital birth enters Infancy and generates active task");
+            taskSim.ReportTaskAction(TaskActionKind.BabyCare, 2);
+            AssertTrue(taskSim.DecisionHistory.Contains("HealthyInfancy"), "Completing BabyCare task awards HealthyInfancy tag");
+
+            taskSim.LifeCycle.CompletePrenatalToSchoolAge(10);
+            taskSim.Tasks.EnsureTasksForStage(LifeStage.SchoolAge, 10, false);
+            float cashPreTask = taskSim.Economy.CashINR;
+            float repPreTask = taskSim.Stats.Reputation;
+            taskSim.ReportTaskAction(TaskActionKind.AttendClass, 2);
+            AssertTrue(taskSim.Economy.CashINR > cashPreTask && taskSim.Stats.Reputation > repPreTask, "Completing school task awards INR and reputation");
+
+            // Save/Load preserves completed & active tasks
+            string tDir = Path.Combine(Path.GetTempPath(), "LifeEverySecondTask_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var tSave = new SaveSystem(new FileSaveStorage(tDir));
+                string tErr;
+                AssertTrue(tSave.Save(taskSim, "task_slot", out tErr), "Task save succeeds: " + tErr);
+                var tLoaded = new SimulationManager("Blank", GenderOption.Male, 1, StartingLifeMode.FromConception);
+                AssertTrue(tSave.Load(tLoaded, "task_slot", out tErr), "Task load succeeds: " + tErr);
+                AssertTrue(tLoaded.Tasks.Tasks.Count == taskSim.Tasks.Tasks.Count, "Save/Load preserves task list count");
+            }
+            finally
+            {
+                if (Directory.Exists(tDir)) Directory.Delete(tDir, true);
             }
 
             Console.WriteLine(string.Format("Results: {0} passed, {1} failed", _passed, _failed));

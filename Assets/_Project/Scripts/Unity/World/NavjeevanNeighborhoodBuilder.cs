@@ -142,10 +142,10 @@ namespace LifeEverySecond.Unity.World
                 NavjeevanLocationId.ResidentialSouth, "Surya Villas", BuildingActionType.VisitResidential,
                 null, false);
 
-            // Parked ambient Indian city vehicles
-            BuildParkedCar(worldRoot.transform, new Vector3(-16f, 0f, -3.2f), new Color(0.85f, 0.24f, 0.20f), 90f);
-            BuildParkedCar(worldRoot.transform, new Vector3(18f, 0f, 3.2f), new Color(0.92f, 0.92f, 0.94f), -90f);
-            BuildParkedCar(worldRoot.transform, new Vector3(-3.2f, 0f, -18f), new Color(0.18f, 0.36f, 0.66f), 0f);
+            // Functional drivable Indian city vehicles (press [E] to enter/exit, WASD to drive)
+            BuildParkedCar(worldRoot.transform, new Vector3(-16f, 0f, -3.2f), new Color(0.85f, 0.24f, 0.20f), 90f, "Navjeevan Hatchback");
+            BuildParkedCar(worldRoot.transform, new Vector3(18f, 0f, 3.2f), new Color(0.92f, 0.92f, 0.94f), -90f, "City White Sedan");
+            BuildParkedCar(worldRoot.transform, new Vector3(-3.2f, 0f, -18f), new Color(0.18f, 0.36f, 0.66f), 0f, "Compact Blue Car");
 
             // Streetlamps along Main Road
             var lampCoords = new Vector3[]
@@ -373,17 +373,32 @@ namespace LifeEverySecond.Unity.World
             MaterialPalette.Apply(c2, Color.Lerp(canopyColor, Color.yellow, 0.12f), 0.14f);
         }
 
-        private static void BuildParkedCar(Transform parent, Vector3 pos, Color bodyColor, float yaw)
+        private static void BuildParkedCar(Transform parent, Vector3 pos, Color bodyColor, float yaw, string vehicleName = "Navjeevan Car")
         {
-            var car = new GameObject("AmbientCar");
+            var car = new GameObject("DrivableCar_" + vehicleName.Replace(" ", ""));
             car.transform.SetParent(parent, false);
             car.transform.localPosition = pos;
             car.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
 
+            var col = car.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 0.8f, 0f);
+            col.size = new Vector3(2.0f, 1.5f, 4.0f);
+
+            var dv = car.AddComponent<DrivableVehicle>();
+            dv.vehicleDisplayName = vehicleName;
+
             var chassis = CreateBox(car.transform, "Chassis", new Vector3(0f, 0.55f, 0f), new Vector3(1.85f, 0.65f, 3.8f), bodyColor, null, 0.72f);
+            var chCol = chassis.GetComponent<Collider>();
+            if (chCol != null) Destroy(chCol);
             MaterialPalette.Apply(chassis, bodyColor, 0.72f, 0.45f);
             var cabin = CreateDecorBox(car.transform, "Cabin", new Vector3(0f, 1.10f, -0.15f), new Vector3(1.55f, 0.58f, 2.0f), new Color(0.22f, 0.30f, 0.38f));
             MaterialPalette.Apply(cabin, new Color(0.22f, 0.30f, 0.38f), 0.85f, 0.25f);
+
+            // Headlights & Taillights for readable front/back
+            CreateDecorBox(car.transform, "Headlight_L", new Vector3(-0.62f, 0.60f, 1.91f), new Vector3(0.32f, 0.16f, 0.06f), new Color(1f, 0.96f, 0.78f));
+            CreateDecorBox(car.transform, "Headlight_R", new Vector3(0.62f, 0.60f, 1.91f), new Vector3(0.32f, 0.16f, 0.06f), new Color(1f, 0.96f, 0.78f));
+            CreateDecorBox(car.transform, "Taillight_L", new Vector3(-0.62f, 0.60f, -1.91f), new Vector3(0.32f, 0.16f, 0.06f), new Color(0.88f, 0.12f, 0.12f));
+            CreateDecorBox(car.transform, "Taillight_R", new Vector3(0.62f, 0.60f, -1.91f), new Vector3(0.32f, 0.16f, 0.06f), new Color(0.88f, 0.12f, 0.12f));
 
             Color wheelColor = new Color(0.08f, 0.08f, 0.09f);
             Vector3[] wPos = new Vector3[]

@@ -9,6 +9,7 @@ using LifeEverySecond.Simulation.NPC;
 using LifeEverySecond.Simulation.NPC.Dialogue;
 using LifeEverySecond.Simulation.Progression;
 using LifeEverySecond.Simulation.Save;
+using LifeEverySecond.Simulation.Tasks;
 using LifeEverySecond.Simulation.Time;
 using LifeEverySecond.Simulation.World;
 
@@ -319,6 +320,39 @@ namespace LifeEverySecond.Tests
                 var fallback = GameSettingsData.LoadFromFile(path);
                 Assert.AreEqual(1, fallback.QualityLevel);
                 Assert.AreEqual(1280, fallback.ResolutionWidth);
+            }
+            finally
+            {
+                if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+            }
+        }
+
+        [Test]
+        public void Overhaul_LifeTaskSystem_GeneratesProgressesRewardsAndPersists()
+        {
+            var sim = new SimulationManager("TaskHero", GenderOption.Female, 3030, StartingLifeMode.FromConception);
+            sim.LifeCycle.BeginInfancyAfterBirth();
+            Assert.AreEqual(LifeStage.Infancy, sim.LifeCycle.CurrentStage);
+            Assert.GreaterOrEqual(sim.Tasks.ActiveCount, 1);
+
+            sim.ReportTaskAction(TaskActionKind.BabyCare, 2);
+            Assert.IsTrue(sim.DecisionHistory.Contains("HealthyInfancy"));
+
+            sim.LifeCycle.CompletePrenatalToSchoolAge(10);
+            sim.Tasks.EnsureTasksForStage(LifeStage.SchoolAge, 10, false);
+            float cashBefore = sim.Economy.CashINR;
+            sim.ReportTaskAction(TaskActionKind.AttendClass, 2);
+            Assert.Greater(sim.Economy.CashINR, cashBefore);
+
+            string tempDir = Path.Combine(Path.GetTempPath(), "LifeEverySecondTaskEdit_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var saveSys = new SaveSystem(new FileSaveStorage(tempDir));
+                string err;
+                Assert.IsTrue(saveSys.Save(sim, "task_slot", out err), err);
+                var loaded = new SimulationManager("Temp", GenderOption.Male, 1, StartingLifeMode.FromConception);
+                Assert.IsTrue(saveSys.Load(loaded, "task_slot", out err), err);
+                Assert.AreEqual(sim.Tasks.Tasks.Count, loaded.Tasks.Tasks.Count);
             }
             finally
             {

@@ -10,6 +10,7 @@ using LifeEverySecond.Simulation.LifeCycle;
 using LifeEverySecond.Simulation.NPC;
 using LifeEverySecond.Simulation.Progression;
 using LifeEverySecond.Simulation.Save;
+using LifeEverySecond.Simulation.Tasks;
 using LifeEverySecond.Simulation.Time;
 using LifeEverySecond.Simulation.World;
 using LifeEverySecond.Unity.Core;
@@ -46,7 +47,7 @@ namespace LifeEverySecond.Unity.UI
         // Character Creation State
         private InputField _nameInput;
         private GenderOption _selectedGender = GenderOption.Male;
-        private StartingLifeMode _selectedStartMode = StartingLifeMode.MvpAgeTen;
+        private StartingLifeMode _selectedStartMode = StartingLifeMode.FromConception;
         private Text _genderBtnText;
         private Text _modeBtnText;
 
@@ -104,6 +105,7 @@ namespace LifeEverySecond.Unity.UI
             else if (kb.mKey.wasPressedThisFrame) OpenMapPanel();
             else if (kb.cKey.wasPressedThisFrame) OpenEducationCareerPanel();
             else if (kb.jKey.wasPressedThisFrame) OpenJournalPanel();
+            else if (kb.tKey.wasPressedThisFrame) OpenTasksPanel();
             else if (kb.pKey.wasPressedThisFrame) OpenSmartphonePanel("Home");
         }
 
@@ -700,18 +702,21 @@ namespace LifeEverySecond.Unity.UI
                 AddModalButton("Attend Class", new Color(0.20f, 0.52f, 0.78f), delegate
                 {
                     ShowNotificationToast(sim.Education.AttendClass(sim.Stats.Intelligence, sim.Needs.GetProductivityMultiplier()));
+                    sim.ReportTaskAction(TaskActionKind.AttendClass, 1);
                     sim.AdvanceSimMinutes(90);
                     OpenEducationCareerPanel();
                 });
                 AddModalButton("Complete Homework / Study", new Color(0.26f, 0.60f, 0.44f), delegate
                 {
                     ShowNotificationToast(sim.Education.DoHomework(sim.Stats.Discipline, sim.Needs.GetProductivityMultiplier()));
+                    sim.ReportTaskAction(TaskActionKind.DoHomework, 1);
                     sim.AdvanceSimMinutes(45);
                     OpenEducationCareerPanel();
                 });
                 AddModalButton("Take Exam", new Color(0.68f, 0.46f, 0.18f), delegate
                 {
                     float score = sim.Education.TakeExam(sim.Stats.Intelligence, sim.Rng, sim.Needs.GetProductivityMultiplier());
+                    sim.ReportTaskAction(TaskActionKind.TakeExam, 1);
                     sim.AdvanceSimMinutes(60);
                     ShowNotificationToast(string.Format("Exam Score: {0:0}%!", score));
                     OpenEducationCareerPanel();
@@ -725,6 +730,7 @@ namespace LifeEverySecond.Unity.UI
                     AddModalButton("Work Full Shift (+Salary)", new Color(0.18f, 0.65f, 0.42f), delegate
                     {
                         float pay = sim.Career.WorkShift(sim.Economy, sim.Education, sim.Needs, sim.Health);
+                        sim.ReportTaskAction(TaskActionKind.WorkShift, 1);
                         sim.AdvanceSimMinutes(480);
                         ShowNotificationToast(string.Format("Earned Rs. {0:0}!", pay));
                         OpenEducationCareerPanel();
@@ -756,6 +762,31 @@ namespace LifeEverySecond.Unity.UI
                         OpenEducationCareerPanel();
                     });
                 }
+            }
+        }
+
+        public void OpenTasksPanel()
+        {
+            var sim = GameManager.Instance.Simulation;
+            if (sim == null || sim.Tasks == null) return;
+            sim.Tasks.EnsureTasksForStage(sim.LifeCycle.CurrentStage, sim.LifeCycle.AgeYears, sim.Career.CurrentCareer != CareerPath.None);
+            OpenModal("Active Life Tasks & Objectives [T]");
+
+            var list = sim.Tasks.Tasks;
+            if (list.Count == 0)
+            {
+                AddModalText("No active tasks for this stage yet.", 14, Color.gray);
+                return;
+            }
+            for (int i = 0; i < list.Count; i++)
+            {
+                LifeTaskEntry t = list[i];
+                string status = t.IsCompleted ? "[DONE]" : string.Format("[{0}/{1}]", t.Progress, t.Goal);
+                Color col = t.IsCompleted ? new Color(0.55f, 0.90f, 0.65f) : Color.white;
+                AddModalText(string.Format("{0} {1} — {2}\n   Target: {3} | Reward: Rs.{4:0} +{5:0} Rep",
+                    status, t.Title, t.Description,
+                    sim.World.GetLocation(t.TargetLocation).DisplayName,
+                    t.RewardCashINR, t.RewardReputation), 13, col);
             }
         }
 
@@ -956,15 +987,21 @@ namespace LifeEverySecond.Unity.UI
 
             if (_prenatalPhaseIndex >= phases.Count)
             {
-                _prenatalTitle.text = "Birth Complete — Welcome to Navjeevan City!";
+                _prenatalTitle.text = "Born at Navjeevan General Hospital!";
                 _prenatalDesc.text = string.Format(
-                    "Maternal Health: {0:0}% | Baby Health: {1:0}%\nYour journey begins in Infancy (Age 0). You can grow through every childhood stage naturally.",
+                    "Maternal Health: {0:0}% | Baby Health: {1:0}%\nYour life begins at age 0 inside Navjeevan General Hospital. Grow through every stage naturally.",
                     gm.Simulation.LifeCycle.MaternalHealth,
                     gm.Simulation.Health.PhysicalHealth);
 
-                CreateButton(_prenatalChoicesContainer, "Begin Infancy (Age 0 — Full Childhood)", new Color(0.18f, 0.62f, 0.42f), delegate
+                CreateButton(_prenatalChoicesContainer, "Begin Infancy (Age 0 — Hospital Birth)", new Color(0.18f, 0.62f, 0.42f), delegate
                 {
                     gm.Simulation.LifeCycle.BeginInfancyAfterBirth();
+                    var hospLoc = gm.Simulation.World.GetLocation(NavjeevanLocationId.Hospital);
+                    if (hospLoc != null)
+                    {
+                        gm.TeleportPlayer(new Vector3(hospLoc.EntrancePosition.X, 0.1f, hospLoc.EntrancePosition.Z + 3.0f));
+                    }
+                    gm.Simulation.AddJournal("Born at Navjeevan General Hospital!");
                     ShowGameplayHUD();
                     OpenLifeStagePanel();
                 }, 46f);
@@ -1013,7 +1050,11 @@ namespace LifeEverySecond.Unity.UI
                 sim.World.CurrentWeather,
                 sim.Time.Speed);
 
-            _hudZone.text = "Zone: " + sim.World.GetLocation(sim.World.PlayerCurrentZone).DisplayName;
+            var primaryTask = sim.Tasks != null ? sim.Tasks.GetPrimaryActiveTask() : null;
+            string taskSnippet = primaryTask != null
+                ? string.Format("  |  Task: {0} ({1}/{2}) [T]", primaryTask.Title, primaryTask.Progress, primaryTask.Goal)
+                : "  |  Tasks [T]";
+            _hudZone.text = "Zone: " + sim.World.GetLocation(sim.World.PlayerCurrentZone).DisplayName + taskSnippet;
 
             float[] values = new float[]
             {
@@ -1134,12 +1175,12 @@ namespace LifeEverySecond.Unity.UI
 
         private void BuildMainMenuPanel()
         {
-            _mainMenuPanel = CreatePanel(_canvas.transform, "MainMenuPanel", new Color(0.04f, 0.06f, 0.10f, 0.94f), Vector2.zero, Vector2.one);
-            var box = CreateVerticalBox(_mainMenuPanel.transform, 440f);
-            CreateText(box, "LIFE: EVERY SECOND", 32, new Color(1f, 0.78f, 0.35f), TextAnchor.MiddleCenter);
-            CreateText(box, "Navjeevan City Open-World Life Simulation", 15, new Color(0.75f, 0.82f, 0.92f), TextAnchor.MiddleCenter);
-            CreateButton(box, "New Life", new Color(0.18f, 0.55f, 0.38f), ShowCharacterCreation, 48f);
-            CreateButton(box, "Continue Latest", new Color(0.20f, 0.44f, 0.72f), delegate
+            _mainMenuPanel = CreatePanel(_canvas.transform, "MainMenuPanel", new Color(0.03f, 0.05f, 0.09f, 0.92f), Vector2.zero, Vector2.one);
+            var box = CreateVerticalBox(_mainMenuPanel.transform, 460f);
+            CreateText(box, "LIFE: EVERY SECOND", 36, new Color(1f, 0.78f, 0.35f), TextAnchor.MiddleCenter);
+            CreateText(box, "An Open-World Indian Life Simulation — Navjeevan City", 15, new Color(0.78f, 0.85f, 0.95f), TextAnchor.MiddleCenter);
+            CreateButton(box, "New Life", new Color(0.18f, 0.58f, 0.40f), ShowCharacterCreation, 48f);
+            CreateButton(box, "Continue", new Color(0.20f, 0.44f, 0.72f), delegate
             {
                 string err;
                 if (!GameManager.Instance.LoadFromSlot("autosave", out err))
@@ -1149,8 +1190,16 @@ namespace LifeEverySecond.Unity.UI
                     else ShowNotificationToast("No saved game yet — start a New Life!");
                 }
             }, 46f);
-            CreateButton(box, "Load Save Slots", new Color(0.28f, 0.32f, 0.44f), delegate { OpenSaveLoadPanel(true); }, 44f);
-            CreateButton(box, "Settings & Quality", new Color(0.24f, 0.28f, 0.36f), OpenSettingsPanel, 40f);
+            CreateButton(box, "Load Game", new Color(0.28f, 0.34f, 0.48f), delegate { OpenSaveLoadPanel(true); }, 44f);
+            CreateButton(box, "Settings", new Color(0.24f, 0.30f, 0.40f), OpenSettingsPanel, 42f);
+            CreateButton(box, "Exit", new Color(0.56f, 0.22f, 0.24f), delegate
+            {
+#if UNITY_EDITOR
+                UnityEditor.EditorApplication.isPlaying = false;
+#else
+                Application.Quit();
+#endif
+            }, 40f);
         }
 
         private void BuildCharCreatePanel()
@@ -1168,14 +1217,14 @@ namespace LifeEverySecond.Unity.UI
             }, 42f);
             _genderBtnText = gBtn.GetComponentInChildren<Text>();
 
-            var mBtn = CreateButton(box, "Start Mode: Age 10 Neighbourhood", new Color(0.24f, 0.46f, 0.48f), delegate
+            var mBtn = CreateButton(box, "Start Mode: Hospital Birth & Full Life", new Color(0.24f, 0.46f, 0.48f), delegate
             {
-                _selectedStartMode = _selectedStartMode == StartingLifeMode.MvpAgeTen
-                    ? StartingLifeMode.FromConception
-                    : StartingLifeMode.MvpAgeTen;
-                _modeBtnText.text = _selectedStartMode == StartingLifeMode.MvpAgeTen
-                    ? "Start Mode: Age 10 Neighbourhood"
-                    : "Start Mode: From Conception (Full 12-Stage)";
+                _selectedStartMode = _selectedStartMode == StartingLifeMode.FromConception
+                    ? StartingLifeMode.MvpAgeTen
+                    : StartingLifeMode.FromConception;
+                _modeBtnText.text = _selectedStartMode == StartingLifeMode.FromConception
+                    ? "Start Mode: Hospital Birth & Full Life"
+                    : "Start Mode: Quick-Start Age 10";
             }, 42f);
             _modeBtnText = mBtn.GetComponentInChildren<Text>();
 
