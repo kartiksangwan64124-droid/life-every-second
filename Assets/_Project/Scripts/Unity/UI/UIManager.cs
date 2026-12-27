@@ -60,6 +60,10 @@ namespace LifeEverySecond.Unity.UI
         // Modal Dynamic Container
         private Text _modalTitle;
         private Transform _modalBody;
+        private string _activeModalKey = string.Empty;
+
+        public bool IsModalOpen { get { return _modalPanel != null && _modalPanel.activeSelf; } }
+        public bool IsTasksMenuOpen { get { return IsModalOpen && _activeModalKey == "Tasks"; } }
 
         // Death Panel
         private Text _deathSummaryText;
@@ -97,9 +101,20 @@ namespace LifeEverySecond.Unity.UI
 
         private void HandleHudHotkeys()
         {
-            if (_modalPanel.activeSelf || _pausePanel.activeSelf) return;
+            if (_pausePanel.activeSelf) return;
             var kb = Keyboard.current;
             if (kb == null) return;
+
+            // Allow [T] to toggle the Task Menu closed without affecting other modals (Smartphone/Dialogue)
+            if (_modalPanel.activeSelf)
+            {
+                if (_activeModalKey == "Tasks" && kb.tKey.wasPressedThisFrame)
+                {
+                    CloseModal();
+                }
+                return;
+            }
+
             if (kb.iKey.wasPressedThisFrame) OpenInventoryPanel();
             else if (kb.rKey.wasPressedThisFrame) OpenRelationshipsPanel();
             else if (kb.mKey.wasPressedThisFrame) OpenMapPanel();
@@ -776,8 +791,13 @@ namespace LifeEverySecond.Unity.UI
         {
             var sim = GameManager.Instance.Simulation;
             if (sim == null || sim.Tasks == null) return;
+            if (IsTasksMenuOpen)
+            {
+                CloseModal();
+                return;
+            }
             sim.Tasks.EnsureTasksForStage(sim.LifeCycle.CurrentStage, sim.LifeCycle.AgeYears, sim.Career.CurrentCareer != CareerPath.None);
-            OpenModal("Active Life Tasks & Objectives [T]");
+            OpenModal("Active Life Tasks & Objectives [T]", "Tasks");
 
             var list = sim.Tasks.Tasks;
             if (list.Count == 0)
@@ -1101,16 +1121,18 @@ namespace LifeEverySecond.Unity.UI
             );
         }
 
-        private void OpenModal(string title)
+        private void OpenModal(string title, string modalKey = "")
         {
             ClearModalBody();
+            _activeModalKey = modalKey ?? string.Empty;
             _modalTitle.text = title;
             _modalPanel.SetActive(true);
             if (GameManager.Instance != null) GameManager.Instance.SetGameplayInputActive(false);
         }
 
-        private void CloseModal()
+        public void CloseModal()
         {
+            _activeModalKey = string.Empty;
             _modalPanel.SetActive(false);
             if (_hudPanel.activeSelf && !_pausePanel.activeSelf)
             {
@@ -1144,6 +1166,7 @@ namespace LifeEverySecond.Unity.UI
 
         private void HideAllScreens()
         {
+            _activeModalKey = string.Empty;
             _mainMenuPanel.SetActive(false);
             _charCreatePanel.SetActive(false);
             _prenatalPanel.SetActive(false);
@@ -1343,8 +1366,16 @@ namespace LifeEverySecond.Unity.UI
 
             var header = CreatePanel(card.transform, "ModalHeader", new Color(0.10f, 0.14f, 0.22f, 1f), new Vector2(0f, 0.88f), new Vector2(1f, 1f));
             _modalTitle = CreateAnchoredText(header.transform, new Vector2(0.03f, 0f), new Vector2(0.84f, 1f), 20, new Color(1f, 0.82f, 0.40f), TextAnchor.MiddleLeft);
-            var closeBtn = CreatePanel(header.transform, "CloseBtn", new Color(0f, 0f, 0f, 0f), new Vector2(0.86f, 0.15f), new Vector2(0.98f, 0.85f));
-            CreateButton(closeBtn.transform, "Close", new Color(0.65f, 0.22f, 0.26f), CloseModal, 34f);
+            var closeBtn = CreatePanel(header.transform, "CloseBtn", new Color(0f, 0f, 0f, 0f), new Vector2(0.89f, 0.14f), new Vector2(0.98f, 0.86f));
+            var closeButton = CreateButton(closeBtn.transform, "X", new Color(0.72f, 0.22f, 0.26f), CloseModal, 34f);
+            var closeRt = closeButton.GetComponent<RectTransform>();
+            if (closeRt != null)
+            {
+                closeRt.anchorMin = Vector2.zero;
+                closeRt.anchorMax = Vector2.one;
+                closeRt.offsetMin = Vector2.zero;
+                closeRt.offsetMax = Vector2.zero;
+            }
 
             var scrollObj = CreatePanel(card.transform, "ScrollArea", new Color(0f, 0f, 0f, 0f), new Vector2(0.02f, 0.03f), new Vector2(0.98f, 0.86f));
             var scroll = scrollObj.AddComponent<ScrollRect>();

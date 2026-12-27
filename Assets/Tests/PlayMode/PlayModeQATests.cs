@@ -292,6 +292,79 @@ namespace LifeEverySecond.PlayModeTests
             Assert.AreEqual(0, _runtimeErrors.Count, "Unexpected runtime errors in QA_04: " + string.Join(" | ", _runtimeErrors));
         }
 
+        [UnityTest]
+        public IEnumerator QA_05_TaskMenu_OpenCloseAndIsolation()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/_Project/Scenes/NavjeevanCity.unity", LoadSceneMode.Single);
+            yield return null;
+            yield return null;
+
+            var gm = GameManager.Instance;
+            gm.StartNewLife("QA Tasks", GenderOption.Male, 2026, StartingLifeMode.MvpAgeTen);
+            yield return null;
+            yield return null;
+
+            var ui = gm.uiManager;
+            Assert.IsNotNull(ui, "UIManager missing");
+            Assert.IsTrue(gm.playerController.ControlsEnabled, "Controls should start enabled");
+
+            // 1. Open Task Menu -> disables gameplay controls & camera orbit
+            ui.OpenTasksPanel();
+            yield return null;
+            Assert.IsTrue(ui.IsTasksMenuOpen, "Task Menu should be open");
+            Assert.IsFalse(gm.playerController.ControlsEnabled, "Player controls should pause while Task Menu is open");
+            Assert.IsFalse(gm.cameraController.OrbitEnabled, "Camera orbit should pause while Task Menu is open");
+
+            // 2. Toggle [T] again -> closes Task Menu & restores controls
+            ui.OpenTasksPanel();
+            yield return null;
+            Assert.IsFalse(ui.IsModalOpen, "Task Menu should close on second toggle");
+            Assert.IsTrue(gm.playerController.ControlsEnabled, "Player controls should restore after close");
+            Assert.IsTrue(gm.cameraController.OrbitEnabled, "Camera orbit should restore after close");
+
+            // 3. [Escape] (TogglePauseMenu) closes Task Menu & restores controls
+            ui.OpenTasksPanel();
+            yield return null;
+            Assert.IsTrue(ui.IsTasksMenuOpen, "Task Menu reopened");
+            ui.TogglePauseMenu();
+            yield return null;
+            Assert.IsFalse(ui.IsModalOpen, "Escape handler should close Task Menu");
+            Assert.IsTrue(gm.playerController.ControlsEnabled, "Player controls restored after Escape");
+
+            // 4. Mouse [X] close button click closes Task Menu & restores controls
+            ui.OpenTasksPanel();
+            yield return null;
+            var closeBtnObj = GameObject.Find("CloseBtn");
+            Assert.IsNotNull(closeBtnObj, "CloseBtn missing in ModalHeader");
+            var xButton = closeBtnObj.GetComponentInChildren<Button>();
+            Assert.IsNotNull(xButton, "[X] Button missing under CloseBtn");
+            xButton.onClick.Invoke();
+            yield return null;
+            Assert.IsFalse(ui.IsModalOpen, "[X] button should close Task Menu");
+            Assert.IsTrue(gm.playerController.ControlsEnabled, "Player controls restored after [X] click");
+
+            // 5. Repeated open/close cycles do not duplicate UI objects
+            int initialButtons = Object.FindObjectsByType<Button>().Length;
+            for (int i = 0; i < 4; i++)
+            {
+                ui.OpenTasksPanel();
+                yield return null;
+                ui.CloseModal();
+                yield return null;
+            }
+            Assert.AreEqual(initialButtons, Object.FindObjectsByType<Button>().Length, "Button count grew after repeated Task Menu open/close");
+
+            // 6. Smartphone panel isolation (IsTasksMenuOpen must be false)
+            ui.OpenSmartphonePanel("Home");
+            yield return null;
+            Assert.IsTrue(ui.IsModalOpen, "Smartphone should be open");
+            Assert.IsFalse(ui.IsTasksMenuOpen, "Smartphone must NOT be marked as Task Menu");
+            ui.CloseModal();
+            yield return null;
+
+            Assert.AreEqual(0, _runtimeErrors.Count, "Unexpected runtime errors in QA_05: " + string.Join(" | ", _runtimeErrors));
+        }
+
         private static void TryCaptureCameraPng(string relativePath)
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
