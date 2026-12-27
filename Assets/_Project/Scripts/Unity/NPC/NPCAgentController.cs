@@ -66,7 +66,8 @@ namespace LifeEverySecond.Unity.NPC
             }
 
             _presenter = gameObject.AddComponent<CharacterVisualPresenter>();
-            _presenter.Configure(outfitColor, skinColor, pantsColor, profile.AgeYears >= 6 && profile.AgeYears <= 17, profile.AgeYears);
+            HairStyle style = (HairStyle)(Mathf.Abs(profile.Id.GetHashCode()) % 5);
+            _presenter.Configure(outfitColor, skinColor, pantsColor, profile.AgeYears >= 6 && profile.AgeYears <= 17, profile.AgeYears, style);
 
             var labelObj = new GameObject("NamePlate");
             labelObj.transform.SetParent(transform, false);
@@ -129,6 +130,33 @@ namespace LifeEverySecond.Unity.NPC
                     if (_cachedProfile.CurrentActivity.Contains("Sleeping")) _presenter.CurrentState = CharacterAnimState.Sleep;
                     else if (_cachedProfile.CurrentActivity.Contains("Working")) _presenter.CurrentState = CharacterAnimState.Work;
                     else _presenter.CurrentState = CharacterAnimState.Idle;
+                }
+                if (_presenter.CurrentState == CharacterAnimState.Talk)
+                {
+                    _presenter.CurrentExpression = FacialExpression.Talking;
+                }
+                else
+                {
+                    switch (_cachedProfile.Emotion)
+                    {
+                        case EmotionalState.Happy:
+                        case EmotionalState.Excited:
+                            _presenter.CurrentExpression = FacialExpression.Happy;
+                            break;
+                        case EmotionalState.Sad:
+                            _presenter.CurrentExpression = FacialExpression.Sad;
+                            break;
+                        case EmotionalState.Angry:
+                            _presenter.CurrentExpression = FacialExpression.Angry;
+                            break;
+                        case EmotionalState.Tired:
+                        case EmotionalState.Stressed:
+                            _presenter.CurrentExpression = FacialExpression.Tired;
+                            break;
+                        default:
+                            _presenter.CurrentExpression = FacialExpression.Neutral;
+                            break;
+                    }
                 }
                 _presenter.TickAnimation(Time.deltaTime, speed);
             }

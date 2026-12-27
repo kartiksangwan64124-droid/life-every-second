@@ -65,6 +65,8 @@ namespace LifeEverySecond.Unity.World
             CreateInteractProp(home.transform, "Home_Washroom", new Vector3(3.8f, 0.6f, 2.2f), new Vector3(1.5f, 1.1f, 1.3f),
                 new Color(0.36f, 0.78f, 0.82f), "Freshen Up / Take Shower", PropActionKind.WashroomHygiene);
             CreateDecorBox(home.transform, "DiningTable", new Vector3(-0.2f, 0.4f, 0.2f), new Vector3(2.2f, 0.75f, 1.2f), new Color(0.42f, 0.26f, 0.14f));
+            CreateInteractProp(home.transform, "Home_Chair", new Vector3(-0.2f, 0.28f, -0.8f), new Vector3(0.65f, 0.55f, 0.65f),
+                new Color(0.48f, 0.30f, 0.18f), "Sit on Dining Chair [E]", PropActionKind.ChairSit);
             CreateDecorBox(home.transform, "Sofa", new Vector3(-3.4f, 0.35f, 1.8f), new Vector3(2.4f, 0.65f, 0.9f), new Color(0.62f, 0.22f, 0.24f));
 
             // 2. Gulmohar Central Park (fountain, benches, trees, walking loop)
@@ -105,13 +107,28 @@ namespace LifeEverySecond.Unity.World
             CreateDecorBox(school.transform, "StudentDesk_L", new Vector3(-3.4f, 0.42f, -1.2f), new Vector3(1.8f, 0.75f, 0.9f), new Color(0.56f, 0.38f, 0.22f));
             CreateDecorBox(school.transform, "StudentDesk_R", new Vector3(3.4f, 0.42f, -1.2f), new Vector3(1.8f, 0.75f, 0.9f), new Color(0.56f, 0.38f, 0.22f));
 
-            // 4. Enterable Gupta Kirana & Tiffin (Grocery Shop)
+            // 4. Enterable Gupta Kirana & Tiffin (Grocery Shop) with Physical Product Shelves
             var shop = BuildEnterableCompound(worldRoot.transform, "GuptaKiranaShop", new Vector3(-26f, 0f, 18f), new Vector3(10f, 4.2f, 8f),
                 new Color(0.90f, 0.78f, 0.56f), new Color(0.84f, 0.44f, 0.16f),
                 NavjeevanLocationId.GroceryShop, "Gupta Kirana & Tiffin", BuildingActionType.ShopKirana,
                 shopMat, false);
             CreateDecorBox(shop.transform, "Shop_Counter", new Vector3(0f, 0.55f, 1.8f), new Vector3(4.8f, 1.0f, 0.9f), new Color(0.46f, 0.28f, 0.16f));
             CreateDecorBox(shop.transform, "Shop_Shelf_L", new Vector3(-3.8f, 1.1f, -0.5f), new Vector3(0.8f, 2.0f, 3.6f), new Color(0.72f, 0.58f, 0.36f));
+            CreateShelfProduct(shop.transform, new Vector3(-3.35f, 1.35f, -1.6f), new Color(0.94f, 0.80f, 0.26f), "samosa_snack", "Samosa & Chai", 20f);
+            CreateShelfProduct(shop.transform, new Vector3(-3.35f, 1.35f, -0.6f), new Color(0.95f, 0.96f, 0.98f), "milk_pack", "Fresh Milk Pack", 35f);
+            CreateShelfProduct(shop.transform, new Vector3(-3.35f, 1.35f, 0.4f), new Color(0.86f, 0.32f, 0.46f), "mithai_box", "Mithai Sweets Box", 180f);
+            CreateShelfProduct(shop.transform, new Vector3(-3.35f, 0.75f, -0.6f), new Color(0.28f, 0.52f, 0.82f), "notebook", "School Notebook", 55f);
+
+            // 4b. Enterable Annapurna Dhaba & Chai (Restaurant)
+            var dhaba = BuildEnterableCompound(worldRoot.transform, "AnnapurnaDhaba", new Vector3(-42f, 0f, 18f), new Vector3(11f, 4.4f, 9f),
+                new Color(0.92f, 0.72f, 0.48f), new Color(0.76f, 0.24f, 0.16f),
+                NavjeevanLocationId.GroceryShop, "Annapurna Dhaba & Chai", BuildingActionType.VisitResidential,
+                shopMat, false);
+            CreateDecorBox(dhaba.transform, "Dhaba_Counter", new Vector3(0f, 0.55f, 2.4f), new Vector3(5.2f, 1.0f, 0.9f), new Color(0.42f, 0.24f, 0.12f));
+            CreateInteractProp(dhaba.transform, "Dhaba_Table_1", new Vector3(-2.6f, 0.42f, -0.8f), new Vector3(1.8f, 0.75f, 1.1f),
+                new Color(0.68f, 0.44f, 0.22f), "Order Hot Dal-Chawal & Chai [E]", PropActionKind.RestaurantMeal);
+            CreateInteractProp(dhaba.transform, "Dhaba_Seat_1", new Vector3(-2.6f, 0.28f, -1.9f), new Vector3(0.7f, 0.55f, 0.65f),
+                new Color(0.45f, 0.28f, 0.16f), "Sit at Dhaba Table [E]", PropActionKind.ChairSit);
 
             // 5. Enterable Navjeevan General Hospital
             var hosp = BuildEnterableCompound(worldRoot.transform, "NavjeevanHospital", new Vector3(42f, 0f, -24f), new Vector3(14f, 5.4f, 10f),
@@ -349,6 +366,15 @@ namespace LifeEverySecond.Unity.World
             prop.actionKind = kind;
         }
 
+        private static void CreateShelfProduct(Transform parent, Vector3 pos, Color color, string itemId, string displayName, float basePrice)
+        {
+            var box = CreateBox(parent, "Product_" + itemId, pos, new Vector3(0.42f, 0.36f, 0.42f), color, null, 0.35f);
+            var item = box.AddComponent<ShopShelfItem>();
+            item.itemId = itemId;
+            item.displayName = displayName;
+            item.basePriceINR = basePrice;
+        }
+
         private static void BuildTree(Transform parent, Vector3 pos, Color canopyColor)
         {
             var tree = new GameObject("Tree");
@@ -393,6 +419,14 @@ namespace LifeEverySecond.Unity.World
             MaterialPalette.Apply(chassis, bodyColor, 0.72f, 0.45f);
             var cabin = CreateDecorBox(car.transform, "Cabin", new Vector3(0f, 1.10f, -0.15f), new Vector3(1.55f, 0.58f, 2.0f), new Color(0.22f, 0.30f, 0.38f));
             MaterialPalette.Apply(cabin, new Color(0.22f, 0.30f, 0.38f), 0.85f, 0.25f);
+
+            // Interior Dashboard, Steering Wheel & Seats (Phase E6)
+            CreateDecorBox(car.transform, "Dashboard", new Vector3(0f, 0.86f, 0.65f), new Vector3(1.38f, 0.24f, 0.36f), new Color(0.12f, 0.13f, 0.15f));
+            var wheel = CreateDecorCylinder(car.transform, "SteeringWheel", new Vector3(-0.34f, 0.96f, 0.42f), new Vector3(0.32f, 0.04f, 0.32f), new Color(0.08f, 0.08f, 0.09f));
+            wheel.transform.localRotation = Quaternion.Euler(70f, 0f, 0f);
+            CreateDecorBox(car.transform, "Seat_FrontL", new Vector3(-0.34f, 0.68f, -0.05f), new Vector3(0.52f, 0.46f, 0.50f), new Color(0.28f, 0.24f, 0.22f));
+            CreateDecorBox(car.transform, "Seat_FrontR", new Vector3(0.34f, 0.68f, -0.05f), new Vector3(0.52f, 0.46f, 0.50f), new Color(0.28f, 0.24f, 0.22f));
+            CreateDecorBox(car.transform, "Seat_Rear", new Vector3(0f, 0.68f, -0.78f), new Vector3(1.26f, 0.46f, 0.48f), new Color(0.28f, 0.24f, 0.22f));
 
             // Headlights & Taillights for readable front/back
             CreateDecorBox(car.transform, "Headlight_L", new Vector3(-0.62f, 0.60f, 1.91f), new Vector3(0.32f, 0.16f, 0.06f), new Color(1f, 0.96f, 0.78f));

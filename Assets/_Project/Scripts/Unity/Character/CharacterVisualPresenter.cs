@@ -15,7 +15,28 @@ namespace LifeEverySecond.Unity.Character
         Sleep = 7,
         Talk = 8,
         Work = 9,
-        Interact = 10
+        Interact = 10,
+        Shop = 11
+    }
+
+    public enum FacialExpression
+    {
+        Neutral = 0,
+        Happy = 1,
+        Sad = 2,
+        Angry = 3,
+        Surprised = 4,
+        Tired = 5,
+        Talking = 6
+    }
+
+    public enum HairStyle
+    {
+        Short = 0,
+        Parted = 1,
+        Bun = 2,
+        Long = 3,
+        Thinning = 4
     }
 
     /// <summary>
@@ -29,6 +50,12 @@ namespace LifeEverySecond.Unity.Character
         private Transform _torso;
         private Transform _head;
         private Transform _hair;
+        private Transform _hairExtra;
+        private Transform _browL;
+        private Transform _browR;
+        private Transform _eyeL;
+        private Transform _eyeR;
+        private Transform _mouth;
         private Transform _leftArm;
         private Transform _rightArm;
         private Transform _leftLeg;
@@ -41,9 +68,12 @@ namespace LifeEverySecond.Unity.Character
         private Color _outfitColor = new Color(0.18f, 0.45f, 0.82f);
         private Color _skinColor = new Color(0.84f, 0.66f, 0.52f);
         private Color _pantsColor = new Color(0.16f, 0.19f, 0.26f);
+        private HairStyle _hairStyle = HairStyle.Short;
         private bool _hasBackpack;
         private float _animTime;
+        private float _elderStoop;
         private CharacterAnimState _animState = CharacterAnimState.Idle;
+        private FacialExpression _expression = FacialExpression.Neutral;
 
         public CharacterAnimState CurrentState
         {
@@ -51,12 +81,19 @@ namespace LifeEverySecond.Unity.Character
             set { _animState = value; }
         }
 
-        public void Configure(Color outfitColor, Color skinColor, Color pantsColor, bool hasBackpack, int initialAgeYears)
+        public FacialExpression CurrentExpression
+        {
+            get { return _expression; }
+            set { _expression = value; }
+        }
+
+        public void Configure(Color outfitColor, Color skinColor, Color pantsColor, bool hasBackpack, int initialAgeYears, HairStyle hairStyle = HairStyle.Short)
         {
             _outfitColor = outfitColor;
             _skinColor = skinColor;
             _pantsColor = pantsColor;
             _hasBackpack = hasBackpack;
+            _hairStyle = hairStyle;
             EnsureBuilt();
             ApplyAgeStageVisuals(initialAgeYears, true);
         }
@@ -77,17 +114,38 @@ namespace LifeEverySecond.Unity.Character
             var headObj = CreatePart("Head", PrimitiveType.Sphere, _rigRoot, new Vector3(0f, 1.50f, 0f), new Vector3(0.32f, 0.34f, 0.32f), _skinColor, 0.18f);
             _head = headObj.transform;
 
-            // Hair cap
-            var hairObj = CreatePart("Hair", PrimitiveType.Sphere, _head, new Vector3(0f, 0.22f, -0.05f), new Vector3(1.04f, 0.68f, 1.04f), new Color(0.10f, 0.08f, 0.07f), 0.3f);
+            // Hair cap + style variation
+            Color defaultHair = new Color(0.10f, 0.08f, 0.07f);
+            var hairObj = CreatePart("Hair", PrimitiveType.Sphere, _head, new Vector3(0f, 0.22f, -0.05f), new Vector3(1.04f, 0.68f, 1.04f), defaultHair, 0.3f);
             _hair = hairObj.transform;
+            if (_hairStyle == HairStyle.Bun)
+            {
+                _hairExtra = CreatePart("HairBun", PrimitiveType.Sphere, _head, new Vector3(0f, 0.14f, -0.52f), new Vector3(0.46f, 0.46f, 0.42f), defaultHair, 0.28f).transform;
+            }
+            else if (_hairStyle == HairStyle.Long)
+            {
+                _hairExtra = CreatePart("HairLong", PrimitiveType.Cube, _head, new Vector3(0f, -0.22f, -0.38f), new Vector3(0.92f, 0.72f, 0.26f), defaultHair, 0.28f).transform;
+            }
+            else if (_hairStyle == HairStyle.Parted)
+            {
+                _hairExtra = CreatePart("HairSide", PrimitiveType.Sphere, _head, new Vector3(0.22f, 0.28f, 0.18f), new Vector3(0.55f, 0.28f, 0.55f), defaultHair, 0.3f).transform;
+            }
 
-            // Facial details (eyes, brows, nose, subtle smile) for readable facing direction
-            CreatePart("EyeL", PrimitiveType.Sphere, _head, new Vector3(-0.20f, 0.04f, 0.42f), new Vector3(0.11f, 0.11f, 0.11f), new Color(0.08f, 0.08f, 0.10f), 0.6f);
-            CreatePart("EyeR", PrimitiveType.Sphere, _head, new Vector3(0.20f, 0.04f, 0.42f), new Vector3(0.11f, 0.11f, 0.11f), new Color(0.08f, 0.08f, 0.10f), 0.6f);
-            CreatePart("BrowL", PrimitiveType.Cube, _head, new Vector3(-0.20f, 0.15f, 0.43f), new Vector3(0.16f, 0.04f, 0.05f), new Color(0.12f, 0.09f, 0.08f), 0.2f);
-            CreatePart("BrowR", PrimitiveType.Cube, _head, new Vector3(0.20f, 0.15f, 0.43f), new Vector3(0.16f, 0.04f, 0.05f), new Color(0.12f, 0.09f, 0.08f), 0.2f);
+            // Ears
+            CreatePart("EarL", PrimitiveType.Sphere, _head, new Vector3(-0.50f, 0.0f, 0f), new Vector3(0.14f, 0.22f, 0.14f), _skinColor * 0.96f, 0.16f);
+            CreatePart("EarR", PrimitiveType.Sphere, _head, new Vector3(0.50f, 0.0f, 0f), new Vector3(0.14f, 0.22f, 0.14f), _skinColor * 0.96f, 0.16f);
+
+            // Clothing collar & belt accents
+            CreatePart("Collar", PrimitiveType.Cylinder, _torso, new Vector3(0f, 0.45f, 0f), new Vector3(0.62f, 0.08f, 0.62f), _outfitColor * 1.15f, 0.22f);
+            CreatePart("Belt", PrimitiveType.Cube, _torso, new Vector3(0f, -0.36f, 0f), new Vector3(0.96f, 0.10f, 0.96f), new Color(0.14f, 0.10f, 0.08f), 0.35f);
+
+            // Facial details (animated eyes, brows, nose, mouth)
+            _eyeL = CreatePart("EyeL", PrimitiveType.Sphere, _head, new Vector3(-0.20f, 0.04f, 0.42f), new Vector3(0.11f, 0.11f, 0.11f), new Color(0.08f, 0.08f, 0.10f), 0.6f).transform;
+            _eyeR = CreatePart("EyeR", PrimitiveType.Sphere, _head, new Vector3(0.20f, 0.04f, 0.42f), new Vector3(0.11f, 0.11f, 0.11f), new Color(0.08f, 0.08f, 0.10f), 0.6f).transform;
+            _browL = CreatePart("BrowL", PrimitiveType.Cube, _head, new Vector3(-0.20f, 0.15f, 0.43f), new Vector3(0.16f, 0.04f, 0.05f), new Color(0.12f, 0.09f, 0.08f), 0.2f).transform;
+            _browR = CreatePart("BrowR", PrimitiveType.Cube, _head, new Vector3(0.20f, 0.15f, 0.43f), new Vector3(0.16f, 0.04f, 0.05f), new Color(0.12f, 0.09f, 0.08f), 0.2f).transform;
             CreatePart("Nose", PrimitiveType.Sphere, _head, new Vector3(0f, -0.04f, 0.46f), new Vector3(0.09f, 0.10f, 0.10f), _skinColor * 0.94f, 0.16f);
-            CreatePart("Mouth", PrimitiveType.Cube, _head, new Vector3(0f, -0.17f, 0.43f), new Vector3(0.22f, 0.04f, 0.04f), new Color(0.62f, 0.30f, 0.28f), 0.22f);
+            _mouth = CreatePart("Mouth", PrimitiveType.Cube, _head, new Vector3(0f, -0.17f, 0.43f), new Vector3(0.22f, 0.04f, 0.04f), new Color(0.62f, 0.30f, 0.28f), 0.22f).transform;
 
             // Arms (pivots at shoulders)
             _leftArm = new GameObject("LeftArmPivot").transform;
@@ -132,16 +190,21 @@ namespace LifeEverySecond.Unity.Character
 
             float heightScale;
             float widthScale;
-            if (ageYears <= 2) { heightScale = 0.48f; widthScale = 0.62f; }
-            else if (ageYears <= 5) { heightScale = 0.64f; widthScale = 0.72f; }
-            else if (ageYears <= 12) { heightScale = 0.80f; widthScale = 0.84f; }
-            else if (ageYears <= 17) { heightScale = 0.93f; widthScale = 0.92f; }
-            else if (ageYears <= 65) { heightScale = 1.00f; widthScale = 1.00f; }
-            else { heightScale = 0.95f; widthScale = 0.98f; }
+            float headRatio;
+            if (ageYears <= 2) { heightScale = 0.48f; widthScale = 0.62f; headRatio = 1.32f; _elderStoop = 0f; }
+            else if (ageYears <= 5) { heightScale = 0.64f; widthScale = 0.72f; headRatio = 1.18f; _elderStoop = 0f; }
+            else if (ageYears <= 12) { heightScale = 0.80f; widthScale = 0.84f; headRatio = 1.08f; _elderStoop = 0f; }
+            else if (ageYears <= 17) { heightScale = 0.93f; widthScale = 0.92f; headRatio = 1.02f; _elderStoop = 0f; }
+            else if (ageYears <= 65) { heightScale = 1.00f; widthScale = 1.00f; headRatio = 1.00f; _elderStoop = 0f; }
+            else { heightScale = 0.95f; widthScale = 0.98f; headRatio = 1.00f; _elderStoop = 7f; }
 
             if (_rigRoot != null)
             {
                 _rigRoot.localScale = new Vector3(widthScale, heightScale, widthScale);
+            }
+            if (_head != null)
+            {
+                _head.localScale = new Vector3(0.32f * headRatio, 0.34f * headRatio, 0.32f * headRatio);
             }
 
             if (_hair != null)
@@ -150,6 +213,8 @@ namespace LifeEverySecond.Unity.Character
                     ? new Color(0.76f, 0.77f, 0.80f)
                     : (ageYears >= 46 ? new Color(0.32f, 0.31f, 0.30f) : new Color(0.10f, 0.08f, 0.07f));
                 MaterialPalette.Apply(_hair.gameObject, hairColor, 0.28f);
+                if (_hairExtra != null) MaterialPalette.Apply(_hairExtra.gameObject, hairColor, 0.28f);
+                _hair.gameObject.SetActive(!(_hairStyle == HairStyle.Thinning && ageYears >= 58));
             }
 
             if (_backpack != null)
@@ -226,8 +291,59 @@ namespace LifeEverySecond.Unity.Character
             if (_rigRoot != null)
             {
                 _rigRoot.localPosition = new Vector3(0f, bob, 0f);
-                _rigRoot.localRotation = Quaternion.Euler(torsoTilt, 0f, 0f);
+                _rigRoot.localRotation = Quaternion.Euler(torsoTilt + _elderStoop, 0f, 0f);
             }
+
+            UpdateFacialExpression();
+        }
+
+        private void UpdateFacialExpression()
+        {
+            if (_mouth == null || _browL == null || _browR == null || _eyeL == null || _eyeR == null) return;
+
+            float browTilt = 0f;
+            float browY = 0.15f;
+            float eyeScaleY = 0.11f;
+            Vector3 mouthScale = new Vector3(0.22f, 0.04f, 0.04f);
+
+            switch (_expression)
+            {
+                case FacialExpression.Happy:
+                    browY = 0.17f;
+                    mouthScale = new Vector3(0.28f, 0.055f, 0.04f);
+                    break;
+                case FacialExpression.Sad:
+                    browTilt = -16f;
+                    browY = 0.13f;
+                    mouthScale = new Vector3(0.18f, 0.03f, 0.04f);
+                    break;
+                case FacialExpression.Angry:
+                    browTilt = 20f;
+                    browY = 0.12f;
+                    mouthScale = new Vector3(0.20f, 0.035f, 0.04f);
+                    break;
+                case FacialExpression.Surprised:
+                    browY = 0.21f;
+                    eyeScaleY = 0.14f;
+                    mouthScale = new Vector3(0.14f, 0.12f, 0.04f);
+                    break;
+                case FacialExpression.Tired:
+                    eyeScaleY = 0.05f;
+                    browY = 0.13f;
+                    break;
+                case FacialExpression.Talking:
+                    float open = 0.04f + Mathf.Abs(Mathf.Sin(_animTime * 11f)) * 0.08f;
+                    mouthScale = new Vector3(0.22f, open, 0.04f);
+                    break;
+            }
+
+            _browL.localPosition = new Vector3(-0.20f, browY, 0.43f);
+            _browR.localPosition = new Vector3(0.20f, browY, 0.43f);
+            _browL.localRotation = Quaternion.Euler(0f, 0f, -browTilt);
+            _browR.localRotation = Quaternion.Euler(0f, 0f, browTilt);
+            _eyeL.localScale = new Vector3(0.11f, eyeScaleY, 0.11f);
+            _eyeR.localScale = new Vector3(0.11f, eyeScaleY, 0.11f);
+            _mouth.localScale = mouthScale;
         }
 
         private static GameObject CreatePart(string name, PrimitiveType type, Transform parent, Vector3 localPos, Vector3 localScale, Color color, float smoothness)

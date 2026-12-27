@@ -11,7 +11,9 @@ namespace LifeEverySecond.Unity.World
         KitchenMeal = 1,
         WashroomHygiene = 2,
         ParkBenchRelax = 3,
-        SchoolStudyDesk = 4
+        SchoolStudyDesk = 4,
+        ChairSit = 5,
+        RestaurantMeal = 6
     }
 
     public class InteractableProp : MonoBehaviour, IInteractable
@@ -51,6 +53,24 @@ namespace LifeEverySecond.Unity.World
                 case PropActionKind.SchoolStudyDesk:
                     toast = gm.Simulation.Education.AttendClass(gm.Simulation.Stats.Intelligence);
                     gm.Simulation.AdvanceSimMinutes(45);
+                    break;
+                case PropActionKind.ChairSit:
+                    gm.Simulation.Needs.ApplyDeltas(energy: 10f, stress: -6f);
+                    gm.Simulation.AdvanceSimMinutes(15);
+                    toast = "Sat down and rested briefly.";
+                    break;
+                case PropActionKind.RestaurantMeal:
+                    float mealCost = gm.Simulation.Economy.AdjustForInflation(90f);
+                    if (gm.Simulation.Economy.SpendMoney(mealCost, "Annapurna Dhaba meal"))
+                    {
+                        gm.Simulation.Needs.ApplyDeltas(hunger: 58f, thirst: 48f, mental: 10f, stress: -8f);
+                        gm.Simulation.AdvanceSimMinutes(30);
+                        toast = string.Format("Enjoyed hot dal-chawal & chai (Rs. {0:0})!", mealCost);
+                    }
+                    else
+                    {
+                        toast = string.Format("Need Rs. {0:0} for a meal at Annapurna Dhaba!", mealCost);
+                    }
                     break;
             }
 
