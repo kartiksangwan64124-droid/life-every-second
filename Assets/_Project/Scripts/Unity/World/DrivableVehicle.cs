@@ -8,30 +8,36 @@ using LifeEverySecond.Unity.UI;
 namespace LifeEverySecond.Unity.World
 {
     /// <summary>
-    /// Physics-driven vehicle controller using Rigidbody momentum, collision response,
-    /// lateral tire grip damping, spinning/steering wheel visuals, rotating steering wheel,
-    /// and obstacle-checked safe exit.
+    /// Force-based Rigidbody vehicle controller with speed-dependent steering,
+    /// aerodynamic drag, lateral tire grip, handbrake drift, subtle suspension body-roll,
+    /// active brake lights, spinning/steering wheels, rotating steering wheel,
+    /// collision feedback, and live speed/gear telemetry for the driving HUD.
     /// </summary>
     [RequireComponent(typeof(BoxCollider))]
     [RequireComponent(typeof(Rigidbody))]
     public class DrivableVehicle : MonoBehaviour, IInteractable
     {
         public string vehicleDisplayName = "Navjeevan Hatchback";
-        public float maxForwardSpeed = 16.0f;
-        public float maxReverseSpeed = 6.5f;
-        public float engineForce = 12.0f;
-        public float brakeForce = 20.0f;
-        public float turnRateDeg = 66.0f;
-        public float lateralGrip = 7.5f;
+        public float maxForwardSpeed = 20.0f;
+        public float maxReverseSpeed = 7.0f;
+        public float engineForce = 15.0f;
+        public float brakeForce = 24.0f;
+        public float turnRateDeg = 68.0f;
+        public float lateralGrip = 8.0f;
 
         public Transform steeringWheelTransform;
         public Transform[] wheelTransforms = new Transform[0];
+        public Renderer[] brakeLightRenderers = new Renderer[0];
+
+        public static DrivableVehicle ActiveVehicle { get; private set; }
 
         private Rigidbody _rb;
         private bool _isOccupied;
         private float _steerInput;
         private float _throttleInput;
         private float _wheelSpinAngle;
+        private float _lastCrashToastTime = -10f;
+        private bool _lastBrakingState;
         private PlayerController _driver;
         private ThirdPersonCameraController _cam;
         private Transform _prevCamTarget;
@@ -41,14 +47,36 @@ namespace LifeEverySecond.Unity.World
         public bool IsOccupied { get { return _isOccupied; } }
         public float CurrentSpeedKmh { get { return _rb != null ? _rb.linearVelocity.magnitude * 3.6f : 0f; } }
 
+        public string CurrentGearLabel
+        {
+            get
+            {
+                if (_rb == null) return "P";
+                float fwd = Vector3.Dot(_rb.linearVelocity, transform.forward);
+                if (Mathf.Abs(fwd) < 0.35f) return "N";
+                if (fwd < -0.35f) return "R";
+                float kmh = fwd * 3.6f;
+                if (kmh < 18f) return "1";
+                if (kmh < 36f) return "2";
+                if (kmh < 56f) return "3";
+                return "4";
+            }
+        }
+
         private void Awake()
         {
             _rb = GetComponent<Rigidbody>();
             _rb.mass = 1150f;
-            _rb.linearDamping = 0.65f;
-            _rb.angularDamping = 4.5f;
+            _rb.linearDamping = 0.25f;
+            _rb.angularDamping = 4.0f;
+            _rb.centerOfMass = new Vector3(0f, -0.25f, 0f);
             _rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            _rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+            _rb.constraints = RigidbodyConstraints.None;
+        }
+
+        private void OnDestroy()
+        {
+            if (ActiveVehicle == this) ActiveVehicle = null;
         }
 
         public string GetInteractionPrompt()
@@ -79,6 +107,7 @@ namespace LifeEverySecond.Unity.World
             _justEntered = true;
             _steerInput = 0f;
             _throttleInput = 0f;
+            ActiveVehicle = this;
 
             var cc = _driver.GetComponent<CharacterController>();
             if (cc != null) cc.enabled = false;
@@ -92,7 +121,7 @@ namespace LifeEverySecond.Unity.World
                 _prevCamTarget = _cam.target;
                 _prevCamDist = _cam.distance;
                 _cam.target = transform;
-                _cam.distance = 8.0f;
+                _cam.distance = 8.2f;
                 _cam.OrbitEnabled = true;
             }
 
@@ -102,7 +131,7 @@ namespace LifeEverySecond.Unity.World
             }
             if (ui != null)
             {
-                ui.ShowNotificationToast("Driving " + vehicleDisplayName + " — WASD to drive, Space handbrake, [E] exit.");
+                ui.ShowNotificationToast("Driving " + vehicleDisplayName + " — WASD drive, Space handbrake, [E] exit.");
             }
         }
 
@@ -111,6 +140,8 @@ namespace LifeEverySecond.Unity.World
             _isOccupied = false;
             _steerInput = 0f;
             _throttleInput = 0f;
+            if (ActiveVehicle == this) ActiveVehicle = null;
+            SetBrakeLights(false);
 
             if (_driver != null)
             {
@@ -191,9 +222,12 @@ namespace LifeEverySecond.Unity.World
             if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) steer -= 1f;
             _steerInput = steer;
 
-            // Update visual wheel spin & steering wheel angle
+            bool braking = (kb.spaceKey.isPressed) || (_throttleInput < -0.01f && Vector3.Dot(_rb.linearVelocity, transform.forward) > 0.5f);
+            SetBrakeLights(braking);
+
+            // Visual wheel spin & steering angle
             float fwdSpeed = Vector3.Dot(_rb.linearVelocity, transform.forward);
-            _wheelSpinAngle += (fwdSpeed / 0.28f) * Mathf.Rad2Deg * Time.deltaTime;
+            _wheelSpinAngle += (fwdSpeed / 0.31f) * Mathf.Rad2Deg * Time.deltaTime;
             for (int i = 0; i < wheelTransforms.Length; i++)
             {
                 if (wheelTransforms[i] == null) continue;
@@ -203,7 +237,22 @@ namespace LifeEverySecond.Unity.World
             }
             if (steeringWheelTransform != null)
             {
-                steeringWheelTransform.localRotation = Quaternion.Euler(70f, 0f, -_steerInput * 95f);
+                steeringWheelTransform.localRotation = Quaternion.Euler(70f, 0f, -_steerInput * 105f);
+            }
+        }
+
+        private void SetBrakeLights(bool active)
+        {
+            if (active == _lastBrakingState) return;
+            _lastBrakingState = active;
+            Color col = active ? new Color(1.0f, 0.20f, 0.14f) : new Color(0.78f, 0.10f, 0.10f);
+            Material mat = MaterialPalette.Get(col, 0.85f, 0.2f);
+            for (int i = 0; i < brakeLightRenderers.Length; i++)
+            {
+                if (brakeLightRenderers[i] != null && mat != null)
+                {
+                    brakeLightRenderers[i].sharedMaterial = mat;
+                }
             }
         }
 
@@ -211,54 +260,76 @@ namespace LifeEverySecond.Unity.World
         {
             if (_rb == null) return;
 
-            // Clamp within city boundaries gently
+            // Keep within city bounds cleanly
             Vector3 p = _rb.position;
-            if (Mathf.Abs(p.x) > 72f || Mathf.Abs(p.z) > 72f)
+            if (Mathf.Abs(p.x) > 74f || Mathf.Abs(p.z) > 74f)
             {
-                p.x = Mathf.Clamp(p.x, -72f, 72f);
-                p.z = Mathf.Clamp(p.z, -72f, 72f);
+                p.x = Mathf.Clamp(p.x, -74f, 74f);
+                p.z = Mathf.Clamp(p.z, -74f, 74f);
                 _rb.position = p;
-                _rb.linearVelocity *= 0.2f;
+                _rb.linearVelocity *= 0.25f;
             }
+
+            // Self-righting anti-roll & pitch stabilizer (allows subtle body roll without flipping)
+            Vector3 uprightAxis = Vector3.Cross(transform.up, Vector3.up);
+            _rb.AddTorque(uprightAxis * 4500f - _rb.angularVelocity * 650f, ForceMode.Force);
 
             Vector3 localVel = transform.InverseTransformDirection(_rb.linearVelocity);
             float forwardSpeed = localVel.z;
-
-            // Lateral tire grip eliminates sideways ice-skating
-            localVel.x = Mathf.Lerp(localVel.x, 0f, lateralGrip * Time.fixedDeltaTime);
-
             bool handbrake = _isOccupied && Keyboard.current != null && Keyboard.current.spaceKey.isPressed;
+
+            // Lateral tire grip (looser during handbrake for realistic sliding)
+            float grip = handbrake ? lateralGrip * 0.28f : lateralGrip;
+            localVel.x = Mathf.Lerp(localVel.x, 0f, grip * Time.fixedDeltaTime);
+            _rb.linearVelocity = transform.TransformDirection(localVel);
+
             if (_isOccupied && !handbrake)
             {
-                if (_throttleInput > 0.01f)
+                if (_throttleInput > 0.01f && forwardSpeed < maxForwardSpeed)
                 {
-                    forwardSpeed = Mathf.MoveTowards(forwardSpeed, maxForwardSpeed, engineForce * Time.fixedDeltaTime);
+                    // Realistic force-based acceleration with slight nose-up squat
+                    _rb.AddForce(transform.forward * (_rb.mass * engineForce * _throttleInput), ForceMode.Force);
                 }
                 else if (_throttleInput < -0.01f)
                 {
-                    float decel = forwardSpeed > 0.5f ? brakeForce : engineForce * 0.7f;
-                    forwardSpeed = Mathf.MoveTowards(forwardSpeed, -maxReverseSpeed, decel * Time.fixedDeltaTime);
-                }
-                else
-                {
-                    forwardSpeed = Mathf.MoveTowards(forwardSpeed, 0f, 3.8f * Time.fixedDeltaTime);
+                    if (forwardSpeed > 0.5f)
+                    {
+                        _rb.AddForce(-transform.forward * (_rb.mass * brakeForce), ForceMode.Force);
+                    }
+                    else if (forwardSpeed > -maxReverseSpeed)
+                    {
+                        _rb.AddForce(-transform.forward * (_rb.mass * engineForce * 0.65f), ForceMode.Force);
+                    }
                 }
 
-                if (Mathf.Abs(forwardSpeed) > 0.25f && Mathf.Abs(_steerInput) > 0.01f)
+                // Speed-dependent steering
+                if (Mathf.Abs(forwardSpeed) > 0.35f && Mathf.Abs(_steerInput) > 0.01f)
                 {
                     float dirSign = forwardSpeed >= 0f ? 1f : -1f;
-                    float speedFactor = Mathf.Clamp01(Mathf.Abs(forwardSpeed) / 4.0f);
+                    float speedFactor = Mathf.Clamp01(Mathf.Abs(forwardSpeed) / 4.5f);
                     float yawDelta = _steerInput * turnRateDeg * dirSign * speedFactor * Time.fixedDeltaTime;
                     _rb.MoveRotation(_rb.rotation * Quaternion.Euler(0f, yawDelta, 0f));
                 }
             }
-            else
+            else if (handbrake && Mathf.Abs(forwardSpeed) > 0.2f)
             {
-                forwardSpeed = Mathf.MoveTowards(forwardSpeed, 0f, (handbrake ? brakeForce * 1.2f : 5.5f) * Time.fixedDeltaTime);
+                _rb.AddForce(-transform.forward * (Mathf.Sign(forwardSpeed) * _rb.mass * brakeForce * 1.15f), ForceMode.Force);
             }
+        }
 
-            localVel.z = forwardSpeed;
-            _rb.linearVelocity = transform.TransformDirection(localVel);
+        private void OnCollisionEnter(Collision collision)
+        {
+            if (!_isOccupied) return;
+            float impact = collision.relativeVelocity.magnitude;
+            if (impact > 5.5f && Time.time - _lastCrashToastTime > 2.5f)
+            {
+                _lastCrashToastTime = Time.time;
+                var ui = GameManager.Instance != null ? GameManager.Instance.uiManager : null;
+                if (ui != null)
+                {
+                    ui.ShowNotificationToast(string.Format("Impact! ({0:0} km/h)", impact * 3.6f));
+                }
+            }
         }
     }
 }

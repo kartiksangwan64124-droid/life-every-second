@@ -40,6 +40,7 @@ namespace LifeEverySecond.Unity.UI
         private Text _hudNeedsText;
         private Image[] _needBars;
         private Text _hudPromptText;
+        private Text _speedoText;
         private Text _toastText;
         private float _toastTimer;
         private float _hudRefreshTimer;
@@ -1126,6 +1127,18 @@ namespace LifeEverySecond.Unity.UI
                 sim.Needs.Hygiene, sim.Needs.MentalWellbeing, sim.Needs.SocialConnection, sim.Needs.Stress, sim.Needs.Fitness,
                 sim.Health.CurrentIllness != IllnessType.None ? "  [" + sim.Health.CurrentIllness + "]" : ""
             );
+
+            if (_speedoText != null)
+            {
+                var activeCar = DrivableVehicle.ActiveVehicle;
+                bool showSpeedo = activeCar != null && activeCar.IsOccupied;
+                _speedoText.transform.parent.gameObject.SetActive(showSpeedo);
+                if (showSpeedo)
+                {
+                    _speedoText.text = string.Format("{0}\n{1:0} km/h  |  Gear [{2}]",
+                        activeCar.vehicleDisplayName, activeCar.CurrentSpeedKmh, activeCar.CurrentGearLabel);
+                }
+            }
         }
 
         private void OpenModal(string title, string modalKey = "")
@@ -1353,6 +1366,11 @@ namespace LifeEverySecond.Unity.UI
             var promptBg = CreatePanel(_hudPanel.transform, "PromptBanner", new Color(0.04f, 0.06f, 0.12f, 0.90f), new Vector2(0.30f, 0.145f), new Vector2(0.70f, 0.205f));
             _hudPromptText = CreateAnchoredText(promptBg.transform, Vector2.zero, Vector2.one, 15, new Color(1f, 0.86f, 0.42f), TextAnchor.MiddleCenter);
             promptBg.SetActive(false);
+
+            // Driving Speedometer Pill (bottom-right, visible while inside a DrivableVehicle)
+            var speedoBg = CreatePanel(_hudPanel.transform, "SpeedometerHUD", new Color(0.05f, 0.08f, 0.14f, 0.90f), new Vector2(0.76f, 0.13f), new Vector2(0.985f, 0.22f));
+            _speedoText = CreateAnchoredText(speedoBg.transform, new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.96f), 14, new Color(0.55f, 0.92f, 1.0f), TextAnchor.MiddleCenter);
+            speedoBg.SetActive(false);
         }
 
         private void BuildPausePanel()

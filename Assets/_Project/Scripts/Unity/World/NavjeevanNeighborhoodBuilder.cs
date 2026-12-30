@@ -159,10 +159,71 @@ namespace LifeEverySecond.Unity.World
                 NavjeevanLocationId.ResidentialSouth, "Surya Villas", BuildingActionType.VisitResidential,
                 null, false);
 
-            // Functional drivable Indian city vehicles (press [E] to enter/exit, WASD to drive)
+            // 8. Additional Named Navjeevan City Buildings & Interiors
+            var bank = BuildEnterableCompound(worldRoot.transform, "BharatStateBank", new Vector3(-13f, 0f, -24f), new Vector3(11f, 4.8f, 9f),
+                new Color(0.88f, 0.90f, 0.94f), new Color(0.16f, 0.34f, 0.60f),
+                NavjeevanLocationId.Workplace, "Bharat State Bank", BuildingActionType.VisitResidential,
+                null, true);
+            CreateInteractProp(bank.transform, "Bank_ATM", new Vector3(-3.2f, 0.9f, 2.2f), new Vector3(0.9f, 1.8f, 0.6f),
+                new Color(0.14f, 0.42f, 0.74f), "Use Bharat State Bank ATM [E]", PropActionKind.BankAtm);
+            CreateDecorBox(bank.transform, "TellerCounter", new Vector3(1.2f, 0.55f, -1.8f), new Vector3(4.5f, 1.0f, 0.9f), new Color(0.38f, 0.26f, 0.16f));
+
+            var pharm = BuildEnterableCompound(worldRoot.transform, "ShantiPharmacy", new Vector3(24f, 0f, -24f), new Vector3(10f, 4.2f, 8f),
+                new Color(0.94f, 0.96f, 0.94f), new Color(0.18f, 0.62f, 0.42f),
+                NavjeevanLocationId.Hospital, "Shanti Pharmacy & Clinic", BuildingActionType.HospitalCare,
+                hospMat, true);
+            CreateDecorBox(pharm.transform, "MedicineCounter", new Vector3(0f, 0.55f, -1.8f), new Vector3(4.4f, 1.0f, 0.8f), new Color(0.22f, 0.54f, 0.44f));
+
+            var chai = BuildEnterableCompound(worldRoot.transform, "ChaiSnacksCorner", new Vector3(-13f, 0f, 18f), new Vector3(9f, 4.0f, 8f),
+                new Color(0.94f, 0.84f, 0.64f), new Color(0.72f, 0.34f, 0.14f),
+                NavjeevanLocationId.GroceryShop, "Chai & Snacks Corner", BuildingActionType.ShopKirana,
+                shopMat, false);
+            CreateInteractProp(chai.transform, "Chai_Table", new Vector3(0f, 0.42f, 0f), new Vector3(1.8f, 0.75f, 1.1f),
+                new Color(0.56f, 0.36f, 0.18f), "Order Hot Chai & Snacks [E]", PropActionKind.RestaurantMeal);
+
+            var mart = BuildEnterableCompound(worldRoot.transform, "MetroMart", new Vector3(24f, 0f, 42f), new Vector3(14f, 5.0f, 10f),
+                new Color(0.86f, 0.90f, 0.95f), new Color(0.18f, 0.42f, 0.76f),
+                NavjeevanLocationId.GroceryShop, "Metro Mart Supermarket", BuildingActionType.ShopKirana,
+                null, false);
+            CreateShelfProduct(mart.transform, new Vector3(-4.2f, 1.1f, 0f), new Color(0.94f, 0.80f, 0.26f), "samosa_snack", "Tiffin Snack Pack", 20f);
+            CreateShelfProduct(mart.transform, new Vector3(4.2f, 1.1f, 0f), new Color(0.86f, 0.32f, 0.46f), "mithai_box", "Festive Mithai Box", 180f);
+
+            var college = BuildEnterableCompound(worldRoot.transform, "NavjeevanCollege", new Vector3(42f, 0f, 46f), new Vector3(16f, 6.2f, 12f),
+                new Color(0.92f, 0.86f, 0.74f), new Color(0.46f, 0.22f, 0.22f),
+                NavjeevanLocationId.School, "Navjeevan College & Library", BuildingActionType.SchoolStudy,
+                schoolMat, false);
+            CreateInteractProp(college.transform, "College_Desk", new Vector3(0f, 0.48f, 0f), new Vector3(2.8f, 0.8f, 1.2f),
+                new Color(0.32f, 0.46f, 0.68f), "Study at College Library [E]", PropActionKind.SchoolStudyDesk);
+
+            var police = BuildEnterableCompound(worldRoot.transform, "NavjeevanPoliceStation", new Vector3(-46f, 0f, -24f), new Vector3(12f, 4.8f, 10f),
+                new Color(0.84f, 0.86f, 0.90f), new Color(0.16f, 0.24f, 0.44f),
+                NavjeevanLocationId.Workplace, "Navjeevan Police Station", BuildingActionType.VisitResidential,
+                null, true);
+            CreateDecorBox(police.transform, "DutyDesk", new Vector3(0f, 0.55f, -2.0f), new Vector3(4.6f, 1.0f, 1.0f), new Color(0.24f, 0.28f, 0.36f));
+
+            var gym = BuildEnterableCompound(worldRoot.transform, "NavjeevanGym", new Vector3(-46f, 0f, 52f), new Vector3(12f, 4.6f, 10f),
+                new Color(0.30f, 0.34f, 0.40f), new Color(0.84f, 0.34f, 0.16f),
+                NavjeevanLocationId.Park, "Navjeevan Fitness & Gym", BuildingActionType.ParkRelax,
+                null, false);
+            CreateInteractProp(gym.transform, "Gym_Bench", new Vector3(0f, 0.45f, 0f), new Vector3(2.2f, 0.65f, 1.0f),
+                new Color(0.86f, 0.28f, 0.22f), "Work Out at Gym (+Fitness) [E]", PropActionKind.GymWorkout);
+
+            var busStand = BuildEnterableCompound(worldRoot.transform, "NavjeevanBusStand", new Vector3(18f, 0f, 14f), new Vector3(9f, 3.6f, 6f),
+                new Color(0.76f, 0.78f, 0.82f), new Color(0.16f, 0.48f, 0.76f),
+                NavjeevanLocationId.Park, "Navjeevan Bus Depot", BuildingActionType.ParkRelax,
+                null, false);
+            CreateInteractProp(busStand.transform, "Depot_Bench", new Vector3(0f, 0.35f, 0f), new Vector3(3.4f, 0.55f, 0.8f),
+                new Color(0.22f, 0.42f, 0.66f), "Wait at Navjeevan Bus Depot [E]", PropActionKind.ChairSit);
+
+            // Functional drivable Indian city vehicles (8 varied models — press [E] to enter/exit, WASD to drive)
             RealisticVehicleBuilder.BuildCar(worldRoot.transform, new Vector3(-16f, 0f, -3.2f), new Color(0.82f, 0.18f, 0.16f), 90f, "Navjeevan Hatchback", IndianCarModelType.Hatchback);
             RealisticVehicleBuilder.BuildCar(worldRoot.transform, new Vector3(18f, 0f, 3.2f), new Color(0.92f, 0.93f, 0.95f), -90f, "City White Sedan", IndianCarModelType.Sedan);
             RealisticVehicleBuilder.BuildCar(worldRoot.transform, new Vector3(-3.2f, 0f, -18f), new Color(0.16f, 0.34f, 0.62f), 0f, "Navjeevan Compact SUV", IndianCarModelType.CompactSUV);
+            RealisticVehicleBuilder.BuildCar(worldRoot.transform, new Vector3(3.2f, 0f, 14f), new Color(0.92f, 0.72f, 0.12f), 180f, "Kaali-Peeli City Taxi", IndianCarModelType.Sedan);
+            RealisticVehicleBuilder.BuildCar(worldRoot.transform, new Vector3(34f, 0f, -3.2f), new Color(0.68f, 0.72f, 0.76f), -90f, "Silver Executive Sedan", IndianCarModelType.Sedan);
+            RealisticVehicleBuilder.BuildCar(worldRoot.transform, new Vector3(-34f, 0f, 3.2f), new Color(0.16f, 0.44f, 0.30f), 90f, "Emerald Family SUV", IndianCarModelType.CompactSUV);
+            RealisticVehicleBuilder.BuildCar(worldRoot.transform, new Vector3(3.2f, 0f, -34f), new Color(0.90f, 0.42f, 0.14f), 0f, "Sunset Sport Hatch", IndianCarModelType.Hatchback);
+            RealisticVehicleBuilder.BuildCar(worldRoot.transform, new Vector3(-42f, 0f, -14f), new Color(0.12f, 0.22f, 0.48f), 90f, "Navjeevan Patrol SUV", IndianCarModelType.CompactSUV);
 
             // Streetlamps along Main Road
             var lampCoords = new Vector3[]

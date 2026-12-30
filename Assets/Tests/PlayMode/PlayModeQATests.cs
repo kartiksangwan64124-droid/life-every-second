@@ -213,7 +213,7 @@ namespace LifeEverySecond.PlayModeTests
             {
                 if (signs[i].gameObject.name == "BuildingSignText") signboardCount++;
             }
-            Assert.GreaterOrEqual(signboardCount, 7, "Expected high-contrast signboards on buildings, found " + signboardCount);
+            Assert.GreaterOrEqual(signboardCount, 14, "Expected high-contrast signboards on all 14+ buildings, found " + signboardCount);
 
             // Verify NPC NavMeshAgent settings, unique priorities & no exact stacking
             var npcs = Object.FindObjectsByType<NPCAgentController>();
@@ -271,7 +271,7 @@ namespace LifeEverySecond.PlayModeTests
             yield return null;
 
             var vehicles = Object.FindObjectsByType<DrivableVehicle>();
-            Assert.AreEqual(3, vehicles.Length, "Expected all 3 drivable vehicles");
+            Assert.AreEqual(8, vehicles.Length, "Expected all 8 drivable vehicles across Navjeevan City");
 
             for (int i = 0; i < vehicles.Length; i++)
             {
@@ -283,6 +283,7 @@ namespace LifeEverySecond.PlayModeTests
                 Assert.AreEqual(CollisionDetectionMode.ContinuousDynamic, rb.collisionDetectionMode, v.name + " should use ContinuousDynamic collision detection");
                 Assert.IsNotNull(v.steeringWheelTransform, v.name + " missing steeringWheelTransform");
                 Assert.AreEqual(4, v.wheelTransforms.Length, v.name + " should wire all 4 wheel transforms");
+                Assert.GreaterOrEqual(v.brakeLightRenderers.Length, 2, v.name + " should wire brakeLightRenderers");
 
                 // Enter and exit safely
                 v.Interact(gm, gm.uiManager);
@@ -290,10 +291,11 @@ namespace LifeEverySecond.PlayModeTests
                 Assert.IsTrue(v.IsOccupied, v.name + " failed to enter");
                 Assert.AreEqual(v.transform, gm.cameraController.target, "Camera did not switch to vehicle");
 
-                // Simulate forward velocity impulse & check physics response
-                rb.AddForce(v.transform.forward * 2500f, ForceMode.Impulse);
+                // Simulate forward velocity impulse & check physics speed telemetry
+                rb.AddForce(v.transform.forward * 3500f, ForceMode.Impulse);
                 yield return new WaitForFixedUpdate();
                 yield return new WaitForFixedUpdate();
+                Assert.Greater(v.CurrentSpeedKmh, 1.0f, v.name + " speed did not increase under physics impulse");
                 Assert.IsFalse(float.IsNaN(v.transform.position.x), v.name + " position NaN after physics step");
 
                 v.Interact(gm, gm.uiManager);

@@ -13,7 +13,9 @@ namespace LifeEverySecond.Unity.World
         ParkBenchRelax = 3,
         SchoolStudyDesk = 4,
         ChairSit = 5,
-        RestaurantMeal = 6
+        RestaurantMeal = 6,
+        GymWorkout = 7,
+        BankAtm = 8
     }
 
     public class InteractableProp : MonoBehaviour, IInteractable
@@ -71,6 +73,16 @@ namespace LifeEverySecond.Unity.World
                     {
                         toast = string.Format("Need Rs. {0:0} for a meal at Annapurna Dhaba!", mealCost);
                     }
+                    break;
+                case PropActionKind.GymWorkout:
+                    gm.Simulation.Needs.ApplyDeltas(fitness: 14f, energy: -12f, hygiene: -8f, stress: -10f);
+                    gm.Simulation.AdvanceSimMinutes(45);
+                    gm.Simulation.ReportTaskAction(LifeEverySecond.Simulation.Tasks.TaskActionKind.ExerciseFitness, 1);
+                    toast = "Completed workout at Navjeevan Fitness & Gym (+Fitness)!";
+                    break;
+                case PropActionKind.BankAtm:
+                    if (ui != null) ui.OpenSmartphonePanel("Finance");
+                    toast = "Opened Bharat State Bank & Finance.";
                     break;
             }
 
