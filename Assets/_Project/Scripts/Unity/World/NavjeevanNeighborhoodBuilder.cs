@@ -160,9 +160,9 @@ namespace LifeEverySecond.Unity.World
                 null, false);
 
             // Functional drivable Indian city vehicles (press [E] to enter/exit, WASD to drive)
-            BuildParkedCar(worldRoot.transform, new Vector3(-16f, 0f, -3.2f), new Color(0.85f, 0.24f, 0.20f), 90f, "Navjeevan Hatchback");
-            BuildParkedCar(worldRoot.transform, new Vector3(18f, 0f, 3.2f), new Color(0.92f, 0.92f, 0.94f), -90f, "City White Sedan");
-            BuildParkedCar(worldRoot.transform, new Vector3(-3.2f, 0f, -18f), new Color(0.18f, 0.36f, 0.66f), 0f, "Compact Blue Car");
+            RealisticVehicleBuilder.BuildCar(worldRoot.transform, new Vector3(-16f, 0f, -3.2f), new Color(0.82f, 0.18f, 0.16f), 90f, "Navjeevan Hatchback", IndianCarModelType.Hatchback);
+            RealisticVehicleBuilder.BuildCar(worldRoot.transform, new Vector3(18f, 0f, 3.2f), new Color(0.92f, 0.93f, 0.95f), -90f, "City White Sedan", IndianCarModelType.Sedan);
+            RealisticVehicleBuilder.BuildCar(worldRoot.transform, new Vector3(-3.2f, 0f, -18f), new Color(0.16f, 0.34f, 0.62f), 0f, "Navjeevan Compact SUV", IndianCarModelType.CompactSUV);
 
             // Streetlamps along Main Road
             var lampCoords = new Vector3[]

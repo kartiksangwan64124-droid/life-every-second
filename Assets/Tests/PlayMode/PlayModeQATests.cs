@@ -136,6 +136,20 @@ namespace LifeEverySecond.PlayModeTests
             // Capture Navjeevan City screenshot (when real graphics device available)
             TryCaptureCameraPng("Logs/Screenshots/navjeevan_city.png");
 
+            // Also capture close-up of detailed Navjeevan Hatchback
+            var hatch = GameObject.Find("DrivableCar_NavjeevanHatchback");
+            if (hatch != null && Camera.main != null)
+            {
+                var cam = Camera.main;
+                Vector3 oldPos = cam.transform.position;
+                Quaternion oldRot = cam.transform.rotation;
+                cam.transform.position = hatch.transform.position + new Vector3(-3.8f, 1.8f, -3.4f);
+                cam.transform.LookAt(hatch.transform.position + Vector3.up * 0.6f);
+                TryCaptureCameraPng("Logs/Screenshots/realistic_car.png");
+                cam.transform.position = oldPos;
+                cam.transform.rotation = oldRot;
+            }
+
             // Test time progression & day/night sun rotation
             long minsBefore = gm.Simulation.Time.TotalSimMinutes;
             Quaternion sunBefore = dnc.sunLight != null ? dnc.sunLight.transform.rotation : Quaternion.identity;
@@ -363,6 +377,60 @@ namespace LifeEverySecond.PlayModeTests
             yield return null;
 
             Assert.AreEqual(0, _runtimeErrors.Count, "Unexpected runtime errors in QA_05: " + string.Join(" | ", _runtimeErrors));
+        }
+
+        [UnityTest]
+        public IEnumerator QA_06_PreBirthRace_StartsFromConceptionAndTransitionsToPrenatal()
+        {
+            yield return SceneManager.LoadSceneAsync("Assets/_Project/Scenes/NavjeevanCity.unity", LoadSceneMode.Single);
+            yield return null;
+            yield return null;
+
+            var gm = GameManager.Instance;
+            gm.StartNewLife("QA Baby", GenderOption.Female, 2026, StartingLifeMode.FromConception);
+            yield return null;
+            yield return null;
+
+            var race = Object.FindAnyObjectByType<PreBirthRaceController>();
+            Assert.IsNotNull(race, "PreBirthRaceController should spawn on FromConception start");
+            Assert.IsTrue(race.IsActive, "PreBirthRaceController should be active before birth");
+
+            // Step a few frames of the race and capture screenshot from PreBirthCamera
+            for (int f = 0; f < 10; f++) yield return null;
+            var raceCamObj = GameObject.Find("PreBirthCamera");
+            if (raceCamObj != null)
+            {
+                var rc = raceCamObj.GetComponent<Camera>();
+                if (rc != null && SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+                {
+                    var rt = new RenderTexture(1280, 720, 24);
+                    rc.targetTexture = rt;
+                    rc.Render();
+                    RenderTexture.active = rt;
+                    var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+                    tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+                    tex.Apply();
+                    File.WriteAllBytes("Logs/Screenshots/prebirth_race.png", tex.EncodeToPNG());
+                    Object.Destroy(tex);
+                    rc.targetTexture = null;
+                    RenderTexture.active = null;
+                    Object.Destroy(rt);
+                }
+            }
+
+            // Complete race & verify clean transition to Prenatal & FirstThroughTheShell tag
+            race.ForceCompleteForTest();
+            yield return null;
+            var contBtnObj = GameObject.Find("ContinueBtn");
+            Assert.IsNotNull(contBtnObj, "ContinueBtn missing on YOU EXIST finish panel");
+            contBtnObj.GetComponent<Button>().onClick.Invoke();
+            yield return null;
+
+            Assert.IsFalse(race.IsActive, "Race should deactivate after clicking Continue");
+            Assert.IsTrue(gm.Simulation.DecisionHistory.Contains("FirstThroughTheShell"), "Winning race awards FirstThroughTheShell tag");
+            Assert.IsNotNull(GameObject.Find("PrenatalPanel"), "PrenatalPanel should be active after Pre-Birth Race");
+
+            Assert.AreEqual(0, _runtimeErrors.Count, "Unexpected runtime errors in QA_06: " + string.Join(" | ", _runtimeErrors));
         }
 
         private static void TryCaptureCameraPng(string relativePath)

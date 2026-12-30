@@ -122,7 +122,27 @@ namespace LifeEverySecond.Unity.Core
             if (mode == StartingLifeMode.FromConception)
             {
                 SetGameplayInputActive(false);
-                if (uiManager != null) uiManager.ShowPrenatalTimeline();
+                if (uiManager != null) uiManager.HideAllForPreBirthRace();
+                var race = FindAnyObjectByType<PreBirthRaceController>();
+                if (race == null)
+                {
+                    var raceObj = new GameObject("PreBirthRaceController");
+                    race = raceObj.AddComponent<PreBirthRaceController>();
+                }
+                race.BeginRace(delegate(bool won, float timeSec, int overtakes, float topSpeed)
+                {
+                    if (Simulation != null)
+                    {
+                        if (won)
+                        {
+                            Simulation.Stats.ModifyReputation(3f);
+                            if (!Simulation.DecisionHistory.Contains("FirstThroughTheShell"))
+                                Simulation.DecisionHistory.Add("FirstThroughTheShell");
+                            Simulation.AddJournal(string.Format("Won the Race of Life ({0:0.0}s, {1} overtakes)!", timeSec, overtakes));
+                        }
+                    }
+                    if (uiManager != null) uiManager.ShowPrenatalTimeline();
+                });
             }
             else
             {

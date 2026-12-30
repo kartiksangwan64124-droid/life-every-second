@@ -140,6 +140,13 @@ namespace LifeEverySecond.Unity.UI
             if (GameManager.Instance != null) GameManager.Instance.SetGameplayInputActive(false);
         }
 
+        public void HideAllForPreBirthRace()
+        {
+            HideAllScreens();
+            if (_mobileOverlay != null) _mobileOverlay.SetVisible(false);
+            if (GameManager.Instance != null) GameManager.Instance.SetGameplayInputActive(false);
+        }
+
         public void ShowPrenatalTimeline()
         {
             HideAllScreens();
